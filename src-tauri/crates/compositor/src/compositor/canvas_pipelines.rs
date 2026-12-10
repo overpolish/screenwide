@@ -11,13 +11,18 @@
 //! compositor on the device shares them. The variant with no annotation and
 //! the one with every kind come compiled from the build
 //! (`screenwide_wgsl::precompile`), so all that is left of them here is the
-//! GPU driver's own pass, which the system keeps. Any other set is compiled
-//! from WGSL when first asked for: on Windows that takes seconds, every
-//! launch, as nothing keeps DXC's output. A draw takes its own variant where
-//! it is ready; otherwise the smallest ready variant holding all its kinds,
-//! which draws the same picture more slowly; otherwise the one with every
-//! kind, which the build compiled, while its own compiles in the background
-//! for the frames after it. No draw waits for a variant to compile.
+//! GPU driver's own pass, which the system keeps once done; done afresh, as
+//! after an update, it took an M4 Pro 8 to 15 seconds a target for the one
+//! with no annotation and one to two and a half minutes for the one with
+//! every kind. Any other set is compiled from WGSL when first asked for: on
+//! Windows that takes seconds, every launch, as nothing keeps DXC's output.
+//! A draw takes its own variant where it is ready; otherwise the smallest
+//! ready variant holding all its kinds, which draws the same picture more
+//! slowly; otherwise the one with every kind, which the build compiled,
+//! while its own compiles in the background for the frames after it. A
+//! preview's draw waits for none of them: while what it needs is built, it
+//! is drawn without its annotations, or not at all, and drawn again once it
+//! is ready ([`readiness`]).
 //!
 //! An export draws every annotated frame with the variant with every kind
 //! ([`Compositor::hold_every_annotation_kind`]) and compiles nothing.
@@ -62,9 +67,12 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use super::canvas_features::{FeatureMask, ALL_FEATURES};
 use super::canvas_modules;
-use super::canvas_variants::{covers, every_kind, KindMask};
+use super::canvas_variants::{covers, KindMask};
 use screenwide_gpu::{Gpu, Shader};
 
+mod readiness;
+#[cfg(all(test, any(target_os = "macos", target_os = "windows")))]
+mod readiness_tests;
 mod variant_choice;
 #[cfg(all(test, any(target_os = "macos", target_os = "windows")))]
 mod variant_choice_tests;
@@ -98,6 +106,10 @@ pub(super) struct CanvasPipelines {
   /// Whether the variants the build compiled are used, rather than compiled
   /// here from WGSL like any other.
   precompiled: bool,
+  /// What a preview's draws stood in for while it is built ([`readiness`]).
+  awaited: Mutex<Vec<(Arc<Variant>, Target)>>,
+  /// Whether a thread is building the pipelines a preview takes ahead.
+  warming: AtomicBool,
 }
 
 /// The canvas pipelines every compositor on `gpu` shares, and the bind group
@@ -165,6 +177,8 @@ impl CanvasPipelines {
       drawn: Mutex::default(),
       scenes_move: AtomicBool::new(false),
       precompiled,
+      awaited: Mutex::default(),
+      warming: AtomicBool::new(false),
     }
   }
 
@@ -188,41 +202,43 @@ impl CanvasPipelines {
   /// variant holding them all; otherwise one keeping every feature: with
   /// `every`, the one with every kind for any annotated draw; otherwise
   /// their own where it is ready, else the smallest ready one holding them
-  /// all, else the one with every kind, which the build compiled.
+  /// all, else the one with every kind, which the build compiled. With
+  /// `stand_in`, a preview's draw, whatever of those is not built yet is
+  /// stood in for rather than waited for ([`readiness`]).
   pub(super) fn get(
     &self,
     target: Target,
     kinds: KindMask,
     every: bool,
     features: FeatureMask,
-  ) -> wgpu::RenderPipeline {
+    stand_in: bool,
+  ) -> readiness::Picked {
     if features != ALL_FEATURES {
       let slim = self.variant(kinds, features);
       if let Some(pipeline) = slim.pipelines[target as usize].get() {
-        return pipeline.clone();
+        return (Some(pipeline.clone()), true);
       }
       #[cfg(test)]
       if super::canvas_features::TEST_SLIM.get() == Some(true) {
-        return slim.pipeline(&self.device, target).clone();
+        return (Some(slim.pipeline(&self.device, target).clone()), true);
       }
       self.compile_in_background(&slim, target);
       if let Some(pipeline) = self.ready_slim_cover(target, kinds, features) {
-        return pipeline;
+        return (Some(pipeline), true);
       }
     }
     if (every || ALWAYS_EVERY_KIND) && kinds != 0 {
-      return self
-        .variant(every_kind(), ALL_FEATURES)
-        .pipeline(&self.device, target)
-        .clone();
+      return self.every_kind_or_stand_in(target, stand_in);
     }
     let own = self.variant(kinds, ALL_FEATURES);
     if let Some(pipeline) = own.pipelines[target as usize].get() {
-      return pipeline.clone();
+      return (Some(pipeline.clone()), true);
     }
     // With no annotation, its own came compiled from the build.
     if kinds == 0 {
-      return own.pipeline(&self.device, target).clone();
+      let pipeline = self.built(&own, target, stand_in);
+      let whole = pipeline.is_some();
+      return (pipeline, whole);
     }
     // Where frames are drawn slim (macOS), the slim variant asked for above
     // is what the frames after this one take, so compiling this one too
@@ -231,12 +247,9 @@ impl CanvasPipelines {
       self.compile_in_background(&own, target);
     }
     if let Some(pipeline) = self.ready_cover(target, kinds) {
-      return pipeline;
+      return (Some(pipeline), true);
     }
-    self
-      .variant(every_kind(), ALL_FEATURES)
-      .pipeline(&self.device, target)
-      .clone()
+    self.every_kind_or_stand_in(target, stand_in)
   }
 
   /// The smallest ready variant for `target` keeping every feature that holds
@@ -279,21 +292,5 @@ impl CanvasPipelines {
       })
       .min_by_key(|(kept, _)| *kept)
       .map(|(_, pipeline)| pipeline.clone())
-  }
-
-  fn compile_in_background(&self, variant: &Arc<Variant>, target: Target) {
-    if variant.queued[target as usize].swap(true, Ordering::AcqRel) {
-      return;
-    }
-    let (task, device) = (Arc::clone(variant), self.device.clone());
-    let spawned = std::thread::Builder::new()
-      .name("canvas-shader".to_owned())
-      .spawn(move || {
-        task.pipeline(&device, target);
-      });
-    if spawned.is_err() {
-      // Without a thread, the draw that next asks compiles it instead.
-      variant.queued[target as usize].store(false, Ordering::Release);
-    }
   }
 }

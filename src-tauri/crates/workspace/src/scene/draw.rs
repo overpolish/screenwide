@@ -101,7 +101,8 @@ impl WorkspaceScene {
         },
       };
       compose(&state, &picture.texture, placements, magnifier, backdrop)?;
-      picture.revision = (!magnified).then_some(revision);
+      state.stood_in |= state.compositor.take_stood_in();
+      picture.revision = (!magnified && !state.stood_in).then_some(revision);
       picture.placements.clear();
       picture.placements.extend_from_slice(placements);
       picture.backdrop = Some(backdrop);

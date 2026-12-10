@@ -230,6 +230,9 @@ pub struct SurfaceInner {
   /// How the platform overlay is fading in, out or across. Locked after
   /// `state` and `chrome_fade` where they are held.
   pub(crate) overlay_fade: Mutex<super::overlay_fade::OverlayFade>,
+  /// A thread is waiting to draw the workspace again once the pipelines a
+  /// frame was drawn without are built (`workspace_draw::redraw_when_ready`).
+  pub(crate) awaiting_pipelines: std::sync::atomic::AtomicBool,
   /// The surface itself, for a change-over to redraw it from a thread.
   pub(crate) this: std::sync::Weak<SurfaceInner>,
 }
@@ -246,6 +249,7 @@ impl SurfaceInner {
       overlay_raster: Mutex::default(),
       overlay_fade: Mutex::default(),
       chrome_fade: Mutex::default(),
+      awaiting_pipelines: false.into(),
       this: this.clone(),
     })
   }

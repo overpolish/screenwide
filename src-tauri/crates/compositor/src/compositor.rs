@@ -138,6 +138,11 @@ pub struct Compositor {
   /// Set while an export holds it: annotated draws take the canvas variant
   /// with every kind; see `canvas_pipelines`.
   every_annotation_kind: std::sync::atomic::AtomicBool,
+  /// A preview's compositor, whose draws stand in for a canvas pipeline not
+  /// yet built rather than wait for it; see `canvas_pipelines::readiness`.
+  preview: std::sync::atomic::AtomicBool,
+  /// A draw stood in since the owner last asked (`take_stood_in`).
+  stood_in: std::sync::atomic::AtomicBool,
   redactor: redact::Redactor,
   /// The pictures baked cameras are composed into, one for each slot.
   camera_canvases: std::sync::Mutex<std::collections::HashMap<usize, SourceTexture>>,

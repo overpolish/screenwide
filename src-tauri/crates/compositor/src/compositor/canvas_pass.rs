@@ -20,7 +20,9 @@ pub(super) struct Variant {
 pub(super) type PassTarget<'a> = (&'a wgpu::TextureView, (u32, u32), wgpu::LoadOp<wgpu::Color>);
 
 impl Compositor {
-  /// One full-view draw of the canvas shader, as `pipeline` targets it.
+  /// One full-view draw of the canvas shader, as `pipeline` targets it. A
+  /// preview's draw with no pipeline built for it yet leaves the view as it
+  /// was (`canvas_pipelines::readiness`).
   pub(super) fn canvas_pass(
     &self,
     encoder: &mut wgpu::CommandEncoder,
@@ -29,6 +31,9 @@ impl Compositor {
     variant: Variant,
     bindings: &wgpu::BindGroup,
   ) {
+    let Some(pipeline) = self.canvas_pipeline(pipeline, variant) else {
+      return;
+    };
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
       label: Some("Screenwide preview canvas"),
       color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -43,11 +48,7 @@ impl Compositor {
       ..Default::default()
     });
     pass.set_viewport(0.0, 0.0, viewport.0 as f32, viewport.1 as f32, 0.0, 1.0);
-    pass.set_pipeline(
-      &self
-        .canvas
-        .get(pipeline, variant.kinds, variant.every, variant.features),
-    );
+    pass.set_pipeline(&pipeline);
     pass.set_bind_group(0, bindings, &[]);
     pass.draw(0..3, 0..1);
   }

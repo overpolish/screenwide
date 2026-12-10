@@ -63,6 +63,7 @@ screenwide-output = { path = "crates/output" }
 screenwide-paste = { path = "crates/paste" }
 screenwide-placement = { path = "crates/placement" }
 screenwide-platform-overlays = { path = "crates/platform_overlays" }
+screenwide-power = { path = "crates/power" }
 screenwide-project = { path = "crates/project" }
 screenwide-qr = { path = "crates/qr" }
 screenwide-records = { path = "crates/records" }
@@ -236,6 +237,7 @@ screenwide-workspace.workspace = true
 screenwide-output.workspace = true
 screenwide-platform-overlays.workspace = true
 screenwide-paste.workspace = true
+screenwide-power.workspace = true
 screenwide-project.workspace = true
 screenwide-qr.workspace = true
 screenwide-tables.workspace = true

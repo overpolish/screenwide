@@ -64,6 +64,9 @@ struct SceneState {
   /// The scene as last composed, without the selection chrome drawn over it,
   /// so a redraw of the chrome alone does not compose every layer again.
   picture: Option<draw::RetainedPicture>,
+  /// A frame was composed without its annotations while the pipeline
+  /// drawing them was built, so it wants composing again once that is ready.
+  stood_in: bool,
 }
 
 pub struct WorkspaceScene {
@@ -75,7 +78,8 @@ impl WorkspaceScene {
     let gpu = screenwide_gpu::shared(screenwide_gpu::Workload::Heavy)?;
     let compositor = Compositor::new(&gpu)?;
     // Drawn as it is edited: a set of kinds new to it is compiled on another
-    // thread while the frames go on with a variant that holds it.
+    // thread while the frames go on with a variant that holds it, or without
+    // their annotations while none is built yet.
     compositor.compile_annotation_kinds_in_background();
     // Plays recordings, whose generator is drawn again every frame.
     compositor.draw_generators_at_half_resolution();
@@ -91,8 +95,18 @@ impl WorkspaceScene {
         typing: None,
         revision: 0,
         picture: None,
+        stood_in: false,
       }),
     })
+  }
+
+  /// Opens the device the workspace draws on and starts building the canvas
+  /// pipelines its frames take, in the background, so an editor opened later
+  /// draws its first frame and its first annotation of any kind at once.
+  pub fn prepare() -> Result<(), String> {
+    let gpu = screenwide_gpu::shared(screenwide_gpu::Workload::Heavy)?;
+    Compositor::prepare_preview(&gpu);
+    Ok(())
   }
 
   /// The scene to change. Every hold counts as a change, so a picture drawn
@@ -117,6 +131,23 @@ impl WorkspaceScene {
     if let Ok(state) = self.read() {
       state.compositor.prepare_annotation_kind(kind);
     }
+  }
+
+  /// Whether a frame drawn since this was last asked left its annotations
+  /// out while the pipeline drawing them was built
+  /// (`Compositor::take_stood_in`). It should be drawn again once
+  /// [`Self::awaiting_pipelines`] is false.
+  pub fn take_stood_in(&self) -> bool {
+    self
+      .read()
+      .is_ok_and(|mut state| std::mem::take(&mut state.stood_in))
+  }
+
+  /// Whether a pipeline a frame was drawn without is still being built.
+  pub fn awaiting_pipelines(&self) -> bool {
+    self
+      .read()
+      .is_ok_and(|state| state.compositor.awaiting_pipelines())
   }
 
   /// Says whether the frames drawn from now on may move a scene, so what

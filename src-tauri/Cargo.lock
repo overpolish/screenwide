@@ -5768,6 +5768,7 @@ dependencies = [
  "screenwide-output",
  "screenwide-paste",
  "screenwide-platform-overlays",
+ "screenwide-power",
  "screenwide-project",
  "screenwide-qr",
  "screenwide-records",
@@ -6219,6 +6220,14 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "screenwide-power"
+version = "26.11.0"
+dependencies = [
+ "core-foundation 0.10.1",
+ "windows 0.62.2",
 ]
 
 [[package]]

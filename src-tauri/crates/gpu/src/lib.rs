@@ -35,7 +35,7 @@ mod textures;
 
 pub use adapters::Workload;
 pub use layouts::bind_group_layout;
-pub use lifetime::{on_idle, open_soon, shared, shared_for_readback, DeviceCache};
+pub use lifetime::{keep_open, on_idle, open_soon, shared, shared_for_readback, DeviceCache};
 pub use precompiled::{
   compiling_wgsl, PrecompiledEntryPoint, PrecompiledShader, RenderStages, Shader,
 };

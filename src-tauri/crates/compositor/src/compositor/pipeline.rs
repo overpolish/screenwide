@@ -55,6 +55,8 @@ impl Compositor {
       tiles: super::tiles::AnnotationTiles::new(gpu),
       canvas,
       every_annotation_kind: std::sync::atomic::AtomicBool::new(false),
+      preview: std::sync::atomic::AtomicBool::new(false),
+      stood_in: std::sync::atomic::AtomicBool::new(false),
       redactor: redact::Redactor::new(gpu),
       camera_canvases: std::sync::Mutex::new(std::collections::HashMap::new()),
       mark_blur: super::mark_blur::MarkBlur::new(gpu),

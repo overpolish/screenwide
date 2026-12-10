@@ -9,6 +9,12 @@ use super::*;
 use crate::backdrop::BackdropStyle;
 use crate::scene::NativeWorkspacePlacement;
 use screenwide_osc::gpu::magnifier::NativeMagnifier;
+use std::time::{Duration, Instant};
+
+/// How often a frame drawn without its annotations looks for their pipeline.
+const AWAIT_POLL: Duration = Duration::from_millis(50);
+/// How long it looks before leaving them to the next draw the engine makes.
+const AWAIT_GIVE_UP: Duration = Duration::from_secs(60);
 
 /// What the workspace drawable shows, kept with the surface state.
 #[derive(Default)]
@@ -96,6 +102,37 @@ pub fn draw_workspace(inner: &SurfaceInner, state: &mut SurfaceState) {
     Ok(true) => inner.host.commit(false),
     Ok(false) => {}
     Err(error) => eprintln!("The editor workspace could not be drawn: {error}"),
+  }
+  if inner.host.scene().take_stood_in() {
+    redraw_when_ready(inner);
+  }
+}
+
+/// Draws the workspace again, from a thread, once the pipelines a frame was
+/// drawn without are built, so its annotations appear without waiting for
+/// the next change. One thread waits at a time; a redraw still missing one
+/// starts the next.
+fn redraw_when_ready(inner: &SurfaceInner) {
+  if inner.awaiting_pipelines.swap(true, Ordering::AcqRel) {
+    return;
+  }
+  let Some(owned) = inner.this.upgrade() else {
+    return;
+  };
+  let spawned = std::thread::Builder::new()
+    .name("workspace-pipelines".to_owned())
+    .spawn(move || {
+      let started = Instant::now();
+      while owned.host.scene().awaiting_pipelines() && started.elapsed() < AWAIT_GIVE_UP {
+        std::thread::sleep(AWAIT_POLL);
+      }
+      owned.awaiting_pipelines.store(false, Ordering::Release);
+      if let Ok(mut state) = owned.state.lock() {
+        draw_workspace(&owned, &mut state);
+      }
+    });
+  if spawned.is_err() {
+    inner.awaiting_pipelines.store(false, Ordering::Release);
   }
 }
 

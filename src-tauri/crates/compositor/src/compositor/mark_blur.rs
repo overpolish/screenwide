@@ -87,13 +87,14 @@ impl MarkBlur {
 
   /// Records the layers `plan` lays, each drawn by `delta` with its
   /// `bindings`, whose constants are [`Self::constants`], or left empty where
-  /// it has nothing to hold; then both blurred along both axes. Answers the
-  /// blurred annotations' layer and the blurred cursor's.
+  /// it has nothing to hold or a preview's frame has no pipeline built yet;
+  /// then both blurred along both axes. Answers the blurred annotations'
+  /// layer and the blurred cursor's.
   pub(super) fn record(
     &self,
     gpu: &Gpu,
     encoder: &mut wgpu::CommandEncoder,
-    delta: &wgpu::RenderPipeline,
+    delta: Option<&wgpu::RenderPipeline>,
     bindings: [&wgpu::BindGroup; 2],
     plan: Plan,
   ) -> Result<[wgpu::TextureView; 2], String> {
@@ -103,7 +104,7 @@ impl MarkBlur {
       pipeline::full_pass(
         encoder,
         &[layer],
-        drawn.then_some((delta, binding)),
+        delta.filter(|_| drawn).map(|delta| (delta, binding)),
         "Screenwide blur layer",
       );
     }

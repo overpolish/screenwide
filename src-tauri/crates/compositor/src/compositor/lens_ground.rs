@@ -256,12 +256,13 @@ impl LensGround {
   }
 
   /// Records the pass drawing `plan`'s grounds into `atlas` with `pipeline`
-  /// and `bindings`.
+  /// and `bindings`. A preview's frame with no pipeline built for it yet
+  /// leaves them clear (`canvas_pipelines::readiness`).
   pub(super) fn draw(
     encoder: &mut wgpu::CommandEncoder,
     atlas: &wgpu::TextureView,
     plan: &GroundPlan,
-    pipeline: &wgpu::RenderPipeline,
+    pipeline: Option<&wgpu::RenderPipeline>,
     bindings: &wgpu::BindGroup,
   ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -277,6 +278,9 @@ impl LensGround {
       })],
       ..Default::default()
     });
+    let Some(pipeline) = pipeline else {
+      return;
+    };
     pass.set_viewport(0.0, 0.0, plan.size.0 as f32, plan.size.1 as f32, 0.0, 1.0);
     pass.set_pipeline(pipeline);
     pass.set_bind_group(0, bindings, &[]);

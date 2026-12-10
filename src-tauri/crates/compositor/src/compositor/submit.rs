@@ -182,13 +182,18 @@ impl Compositor {
     // The grounds are drawn by the same variant as the layers, ahead of each
     // pass that reads them: the marks' blur layer, which they are drawn
     // under without, then the canvas, with it.
-    let delta = || self.canvas.get(Target::Delta, kinds, every, features);
+    let variant = Variant {
+      kinds,
+      every,
+      features,
+    };
+    let delta = || self.canvas_pipeline(Target::Delta, variant);
     let draw_grounds =
       |encoder: &mut wgpu::CommandEncoder, slot: usize, [marks, cursor]: [_; 2]| {
         if let (Some(plan), Some(atlas)) = (&grounds, &atlas) {
           self.lens_ground.write(gpu, slot, values);
           let bindings = bind(&self.lens_ground.constants[slot], [marks, cursor, fallback]);
-          LensGround::draw(encoder, atlas, plan, &delta(), &bindings);
+          LensGround::draw(encoder, atlas, plan, delta().as_ref(), &bindings);
         }
       };
     let blurred = blur
@@ -198,7 +203,7 @@ impl Compositor {
         self.mark_blur.record(
           gpu,
           &mut encoder,
-          &delta(),
+          delta().as_ref(),
           [
             &bind(marks, [fallback, fallback, lenses]),
             &bind(cursor, [fallback, fallback, lenses]),
@@ -240,11 +245,6 @@ impl Compositor {
         .canvas
         .remember(layer.redaction_slot, canvas_target, kinds, features);
     }
-    let variant = Variant {
-      kinds,
-      every,
-      features,
-    };
     match &focus {
       // A focused frame: what lies under the focus into the chain, blurred
       // into the target, then what lies over it laid sharp on top.

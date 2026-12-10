@@ -6,7 +6,6 @@
 //! what it misses in the background; see the parent module's notes.
 
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
 
 use screenwide_annotations::AnnotationKind;
 
@@ -26,16 +25,13 @@ impl Compositor {
     EveryAnnotationKind(self)
   }
 
-  /// Has a draw that is missing its variant compile it in the background
-  /// from now on, as a preview wants, and makes ready the variants a preview
-  /// leans on: the one with no annotation, which most of its frames draw
-  /// with, and the one with every kind, which draws any frame whose own
-  /// variant is still compiling, and every annotated frame on Windows - onto
-  /// a whole canvas, as a layer laid over others, which a stacked
-  /// screenshot's layers and what lies over a focus are drawn as, and as
-  /// what the annotations under a blurring spotlight add. One with none of
-  /// its own ready would otherwise be compiled where it is drawn, holding
-  /// the frame.
+  /// Makes this compositor a preview's: its draws stand in for any pipeline
+  /// not yet built rather than wait for it (`readiness`), and a draw missing
+  /// its variant has it compiled in the background from now on. Builds the
+  /// variants a preview leans on ([`super::CanvasPipelines::warm`]): the one
+  /// with no annotation, which most of its frames draw with, and the one
+  /// with every kind, which draws any frame whose own variant is still
+  /// compiling, and every annotated frame on Windows.
   ///
   /// Where frames are drawn slim (macOS), two slim variants keeping every
   /// path but a focus come last ([`canvas_features::ALL_BUT_FOCUS`]): one
@@ -51,41 +47,9 @@ impl Compositor {
   /// each cost nearly as much as every path does, so a frame with either
   /// draws as before.
   pub fn compile_annotation_kinds_in_background(&self) {
-    let canvas = &self.canvas;
-    canvas.in_background.store(true, Ordering::Relaxed);
-    let (none, every) = (
-      canvas.variant(0, ALL_FEATURES),
-      canvas.variant(every_kind(), ALL_FEATURES),
-    );
-    let mut warm = vec![
-      (none, Target::Canvas),
-      (Arc::clone(&every), Target::Canvas),
-      (Arc::clone(&every), Target::Layer),
-      (every, Target::Delta),
-    ];
-    if cfg!(target_os = "macos") {
-      let plain = canvas.variant(0, canvas_features::ALL_BUT_FOCUS);
-      let annotated = canvas.variant(playback_kinds(), canvas_features::ALL_BUT_FOCUS);
-      // A preview places its canvas, so it is drawn as a layer; a
-      // spotlight's blur is drawn into its own.
-      warm.extend([
-        (Arc::clone(&plain), Target::Layer),
-        (plain, Target::Canvas),
-        (Arc::clone(&annotated), Target::Layer),
-        (Arc::clone(&annotated), Target::Delta),
-        (annotated, Target::Canvas),
-      ]);
-    }
-    let device = canvas.device.clone();
-    // One thread, the variant with none first: a preview mostly draws with
-    // it, and the one with every kind takes many times as long to compile.
-    let _ = std::thread::Builder::new()
-      .name("canvas-shader-warm".to_owned())
-      .spawn(move || {
-        for (variant, target) in warm {
-          variant.pipeline(&device, target);
-        }
-      });
+    self.preview.store(true, Ordering::Relaxed);
+    self.canvas.in_background.store(true, Ordering::Relaxed);
+    self.canvas.warm();
   }
 
   /// Starts compiling, in the background, the slim variants a stroke of
@@ -195,7 +159,7 @@ fn delta_kinds() -> KindMask {
 /// The kinds the annotated playback variant holds: every kind but a lens
 /// (`Magnify`), whose path alone made a frame cost nearly what keeping every
 /// path does, and a focus, whose path the variant leaves out.
-fn playback_kinds() -> KindMask {
+pub(super) fn playback_kinds() -> KindMask {
   every_kind() & !kind_bit(AnnotationKind::Magnify) & !kind_bit(AnnotationKind::Focus)
 }
 

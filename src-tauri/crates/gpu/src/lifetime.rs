@@ -13,12 +13,14 @@
 //! Whatever draws holds a [`Gpu`] handle while it lives, so the device stays
 //! open under it. Caches of what is made on a device live in a
 //! [`DeviceCache`], which lets go of its hold when the device would close
-//! and is filled again on the next use.
+//! and is filled again on the next use. A device kept open ([`keep_open`]),
+//! as the editor's is on mains power, keeps its caches filled however long
+//! it is idle.
 
 mod cache;
 pub use cache::DeviceCache;
 
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
@@ -44,6 +46,9 @@ static OPENED: [Mutex<Opened>; SLOTS] = [const { Mutex::new(None) }; SLOTS];
 /// When each workload's device was last asked for, in milliseconds since
 /// [`epoch`].
 static LAST_USE: [AtomicU64; SLOTS] = [const { AtomicU64::new(0) }; SLOTS];
+/// Whether each workload's device stays open however long it is idle
+/// ([`keep_open`]).
+static KEPT: [AtomicBool; SLOTS] = [const { AtomicBool::new(false) }; SLOTS];
 static GENERATIONS: AtomicU64 = AtomicU64::new(0);
 static WATCH: Once = Once::new();
 
@@ -144,6 +149,17 @@ pub fn open_soon(workload: Workload) {
     });
 }
 
+/// Keeps `workload`'s device open while it is idle, with everything its
+/// caches hold, or lets it close again once it has been idle for
+/// [`IDLE_RELEASE`], counted from now so nothing closes the moment it is let
+/// go. Opens nothing. Where both workloads share one device, keeping either
+/// keeps it.
+pub fn keep_open(workload: Workload, keep: bool) {
+  let index = slot(workload);
+  LAST_USE[index].store(now_ms(), Ordering::Relaxed);
+  KEPT[index].store(keep, Ordering::Relaxed);
+}
+
 /// Every open device, each once, without opening any.
 pub(crate) fn open_devices() -> Vec<Arc<Gpu>> {
   let mut devices: Vec<Arc<Gpu>> = Vec::new();
@@ -207,7 +223,9 @@ fn close_unused() {
   for gpu in open_devices() {
     let holders: Vec<usize> = (0..SLOTS).filter(|&index| holds(index, &gpu)).collect();
     let idle = holders.iter().all(|&index| {
-      now.saturating_sub(LAST_USE[index].load(Ordering::Relaxed)) >= IDLE_RELEASE.as_millis() as u64
+      !KEPT[index].load(Ordering::Relaxed)
+        && now.saturating_sub(LAST_USE[index].load(Ordering::Relaxed))
+          >= IDLE_RELEASE.as_millis() as u64
     });
     if !idle {
       continue;
