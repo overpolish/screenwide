@@ -26,6 +26,7 @@ import {
 import { installInactiveWindowHoverBridge } from "../src/lib/inactive-window-hover";
 import { installKeyboardNavigationModality } from "../src/lib/keyboard-navigation-modality";
 import { isWindowsHost, stampPlatform } from "../src/lib/platform";
+import { installSelectionGuard } from "../src/lib/selection-guard";
 import { synchronizeSystemAccent } from "../src/lib/system-accent";
 import { storyOnlineSearch } from "../src/storybook/story-online-search";
 import { StandaloneListboxEntry } from "../src/windows/standalone-listbox-entry";
@@ -405,10 +406,15 @@ const [reactAria, storybookComponents] = await Promise.all([
 Object.freeze([reactAria.useOverlay, storybookComponents.Button]);
 
 const disposeKeyboardNavigation = installKeyboardNavigationModality();
+// As the app's windows select (`main.tsx`).
+const disposeSelectionGuard = installSelectionGuard();
 const previewHot = (
   import.meta as { hot?: { dispose: (cb: () => void) => void } }
 ).hot;
-previewHot?.dispose(disposeKeyboardNavigation);
+previewHot?.dispose(() => {
+  disposeKeyboardNavigation();
+  disposeSelectionGuard();
+});
 
 // Storybook holds each render open until running animations finish, capped at
 // 5 s, and runs decorator effects such as the theme class only afterwards.

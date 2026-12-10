@@ -164,3 +164,14 @@ export function removeTurns(
     turns: document.turns.filter((_, index) => index < start || index >= end),
   };
 }
+
+/** The notes without anything `speaker` said. */
+export function removeSpeaker(
+  document: NotesDocument,
+  speaker: string,
+): NotesDocument {
+  return {
+    ...document,
+    turns: document.turns.filter((turn) => turn.speaker !== speaker),
+  };
+}

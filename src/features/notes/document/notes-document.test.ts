@@ -7,6 +7,7 @@ import {
   assignRun,
   editTurn,
   parseNotes,
+  removeSpeaker,
   removeTurns,
   renameSpeaker,
   runsOf,
@@ -105,5 +106,34 @@ describe("notes", () => {
     const removed = removeTurns(notes, speakerOne.start, speakerOne.end);
     expect(speakersOf(removed)).toEqual(["Me", "Speaker 2"]);
     expect(writeNotes(removed)).not.toContain("Friday");
+  });
+
+  it("remove a speaker and all they said, joining the runs around them", () => {
+    const notes = parseNotes(
+      [
+        "**Speaker 1:** First point.",
+        "",
+        "**Speaker 2:** Sorry, you cut out.",
+        "",
+        "**Speaker 1:** Second point.",
+        "",
+        "**Speaker 2:** Got it.",
+        "",
+      ].join("\n"),
+    );
+    const removed = removeSpeaker(notes, "Speaker 2");
+    expect(speakersOf(removed)).toEqual(["Speaker 1"]);
+    expect(runsOf(removed)).toEqual([
+      { end: 2, speaker: "Speaker 1", start: 0 },
+    ]);
+  });
+
+  it("merge one speaker into another, joining runs that now meet", () => {
+    const merged = renameSpeaker(parseNotes(NOTES), "Speaker 2", "Speaker 1");
+    expect(speakersOf(merged)).toEqual(["Me", "Speaker 1"]);
+    expect(runsOf(merged)).toEqual([
+      { end: 1, speaker: "Me", start: 0 },
+      { end: 4, speaker: "Speaker 1", start: 1 },
+    ]);
   });
 });

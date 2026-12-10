@@ -215,7 +215,15 @@ html[data-ruler-range] * {
   cursor: crosshair !important;
 }
 
-:where(input, textarea, [contenteditable="true"]) {
+/* Text is selected only in the field being edited: one focused, whether a
+   field or anything editable at the moment, as rich text or as
+   `plaintext-only`. A drag across the page never selects in one it crosses;
+   a press into one focuses it before its text is selected. */
+:where(
+  input,
+  textarea,
+  [contenteditable]:not([contenteditable="false"])
+):focus {
   user-select: text;
   -webkit-user-select: text;
 }

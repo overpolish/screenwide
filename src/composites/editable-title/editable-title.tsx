@@ -16,7 +16,10 @@ const withoutForbidden = (text: string) =>
 
 // Enter or a click away keeps the name, Escape puts it back. Nothing moves
 // when editing starts, an emptied name keeps the one it had, and text styles
-// come from the parent.
+// come from the parent. The name is editable only while it is edited, from a
+// press on it or from the keyboard: WebKit puts the caret at the editable
+// text nearest a press, so an editable name took one beside it, and kept
+// one that ended its edit.
 /** A name edited where it is shown. */
 export function EditableTitle({
   className,
@@ -104,12 +107,12 @@ export function EditableTitle({
       aria-multiline={false}
       autoCorrect="off"
       className={cn(
-        "pointer-events-auto block cursor-text select-text whitespace-nowrap text-start outline-none caret-fg focus:selection:bg-fg/25",
+        "pointer-events-auto block cursor-text whitespace-nowrap text-start outline-none caret-fg focus:selection:bg-fg/25",
         focusStyles,
         elementFocusVisible,
         className,
       )}
-      contentEditable="plaintext-only"
+      // Editable only while edited (`onPointerDown`, `onFocus`, `onBlur`).
       // A name runs in whichever direction it is written, not the window's.
       dir="auto"
       // Nothing is committed until the edit ends, so `title` is the name as
@@ -122,12 +125,25 @@ export function EditableTitle({
             .replace(/\s+/g, " ")
             .trim() || title;
         event.currentTarget.textContent = next;
+        event.currentTarget.removeAttribute("contenteditable");
         if (next !== title) onChange(next);
       }}
       onFocus={(event) => {
-        if (!selectsAllOnFocus) return;
-        if (pressingRef.current) selectsOnReleaseRef.current = true;
-        else selectAll(event.currentTarget);
+        const element = event.currentTarget;
+        // Reached from the keyboard; a press made it editable already.
+        if (!element.isContentEditable)
+          element.contentEditable = "plaintext-only";
+        if (pressingRef.current) {
+          if (selectsAllOnFocus) selectsOnReleaseRef.current = true;
+          return;
+        }
+        if (selectsAllOnFocus) {
+          selectAll(element);
+          return;
+        }
+        const selection = window.getSelection();
+        selection?.selectAllChildren(element);
+        selection?.collapseToEnd();
       }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing) return;
@@ -159,9 +175,11 @@ export function EditableTitle({
         selection.addRange(range);
       }}
       onPointerDown={(event) => {
-        if (!selectsAllOnFocus || event.button !== 0) return;
-        pressingRef.current = true;
+        if (event.button !== 0) return;
+        // Before the press lands, so it places the caret where it is made.
         const element = event.currentTarget;
+        element.contentEditable = "plaintext-only";
+        pressingRef.current = true;
         window.addEventListener(
           "pointerup",
           () => {
@@ -176,7 +194,6 @@ export function EditableTitle({
       ref={titleRef}
       role="textbox"
       spellCheck={false}
-      suppressContentEditableWarning
       tabIndex={0}
     />
   );

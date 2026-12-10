@@ -1042,7 +1042,10 @@ export type Messages = {
     speaker: string | number;
   };
   "notes-view-speaker-hear": { speaker: string | number };
+  "notes-view-speaker-menu": null;
+  "notes-view-speaker-merge-into": null;
   "notes-view-speaker-name": { speaker: string | number };
+  "notes-view-speaker-remove": null;
   "notes-view-speakers": null;
   "notes-view-still-taking": null;
   "notes-view-turn": { speaker: string | number };

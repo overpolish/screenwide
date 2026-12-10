@@ -60,6 +60,12 @@ notes-view-voices-kept = Each unnamed speaker's voice is kept for a week, or unt
 notes-view-said-by = Change who said this, now { $speaker }
 # The heading of the speakers to give a run of turns to.
 notes-view-said-by-menu = Said by
+# The heading of a speaker's own menu, opened from their name at the head of the notes.
+notes-view-speaker-menu = Speaker
+# The heading of the speakers to merge one into; each takes everything the first said.
+notes-view-speaker-merge-into = Merge into
+# Takes a speaker and everything they said out of the notes.
+notes-view-speaker-remove = Remove speaker
 # A turn's words, for screen readers.
 notes-view-turn = What { $speaker } said
 # A paragraph with no speaker, for screen readers.

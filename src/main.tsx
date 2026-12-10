@@ -10,6 +10,7 @@ import "./index.css";
 import { installInactiveWindowHoverBridge } from "./lib/inactive-window-hover";
 import { hostPlatform, stampPlatform } from "./lib/platform";
 import { installPointerModalityGuard } from "./lib/pointer-modality";
+import { installSelectionGuard } from "./lib/selection-guard";
 import { synchronizeSystemAccent } from "./lib/system-accent";
 import { synchronizeSystemTheme } from "./lib/theme";
 import { installWindowInteractionTransitions } from "./lib/window-interaction-transitions";
@@ -24,6 +25,7 @@ synchronizeSystemTheme();
 synchronizeSystemAccent();
 installInactiveWindowHoverBridge();
 installPointerModalityGuard();
+installSelectionGuard();
 installWindowInteractionTransitions();
 
 // Screenwide provides its own right-click interactions where needed, so the

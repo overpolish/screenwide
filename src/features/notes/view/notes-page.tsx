@@ -10,6 +10,7 @@ import {
   editTurn,
   type NotesDocument,
   type NotesRun,
+  removeSpeaker,
   removeTurns,
   renameSpeaker,
   runsOf,
@@ -20,6 +21,7 @@ import { withoutNotPrivate } from "../sensitive/sensitive-edits";
 import { type SensitiveLookup } from "../sensitive/use-sensitive";
 import { useSensitiveMenus } from "../sensitive/use-sensitive-menus";
 import { SpeakersStrip } from "../speakers/speakers-strip";
+import { useSpeakerMenu } from "../speakers/use-speaker-menu";
 
 import { type FoundRange } from "./marked-pieces";
 import { NotesRunSection } from "./notes-run";
@@ -106,6 +108,14 @@ export function NotesPage({
     filter.rename(from, to);
     onChange(renameSpeaker(document, from, to));
   };
+  // A speaker merged into another is renamed to them, which joins the two.
+  const openSpeakerMenu = useSpeakerMenu({
+    onMerge: rename,
+    onRemove: (name) => {
+      onChange(removeSpeaker(document, name));
+    },
+    speakers: speakers.map(({ name }) => name),
+  });
   const openMenu = usePopupMenu({
     idPrefix: MENU_PREFIX,
     label: t("notes-view-said-by-menu"),
@@ -132,6 +142,8 @@ export function NotesPage({
           isReadOnly={isReadOnly}
           onChoose={filter.toggle}
           onHearVoice={onHearVoice}
+          onMenu={openSpeakerMenu}
+          onMerge={rename}
           onRename={rename}
           playingVoice={playingVoice}
           speakers={speakers}

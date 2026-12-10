@@ -5,9 +5,12 @@ import { useNumberFormatter } from "react-aria";
 
 import { EditableTitle } from "../../../composites/editable-title/editable-title";
 import { t } from "../../../i18n/i18n";
+import { motionDurationCss } from "../../../lib/motion";
+import { cn } from "../../../lib/styling";
 import { IconToggleButton } from "../../../primitives/button/icon-button";
 import { Text } from "../../../primitives/text/text";
 
+import { useSpeakerDrag } from "./use-speaker-drag";
 import { voiceNumber } from "./use-voice-clips";
 import { VoiceAvatar } from "./voice-avatar";
 
@@ -17,13 +20,17 @@ import { VoiceAvatar } from "./voice-avatar";
 // throughout, as the name over their words does. A speaker not yet named
 // can be heard, to tell who they are, until they are: their avatar plays
 // their voice, and clicking their name selects it whole to type over. Their
-// share is a toggle that shows only what the chosen speakers said.
+// share is a toggle that shows only what the chosen speakers said. A pill
+// dragged onto another merges its speaker into that one, and its menu, by a
+// right click or the keyboard's menu key, merges or removes them.
 
 export function SpeakersStrip({
   chosen,
   isReadOnly,
   onChoose,
   onHearVoice,
+  onMenu,
+  onMerge,
   onRename,
   playingVoice,
   speakers,
@@ -35,6 +42,10 @@ export function SpeakersStrip({
   /** Chooses `name`, or lets them go if they were chosen. */
   onChoose: (name: string) => void;
   onHearVoice: (number: number) => void;
+  /** Opens `name`'s menu under `anchor`. */
+  onMenu: (name: string, anchor: DOMRect) => void;
+  /** Gives every turn of `from`'s to `to`. */
+  onMerge: (from: string, to: string) => void;
   onRename: (from: string, to: string) => void;
   /** The speaker whose voice is playing, by number; null when none is. */
   playingVoice: number | null;
@@ -47,22 +58,69 @@ export function SpeakersStrip({
     maximumFractionDigits: 0,
     style: "percent",
   });
+  const { drag, press } = useSpeakerDrag({ isDisabled: isReadOnly, onMerge });
   return (
-    <div className="flex flex-col gap-inline">
+    // Above what follows, whose reveal reaches up over the pills' lower edge
+    // to leave room for focus rings, so each pill takes every press on it,
+    // and a pill carried over the turns stays over them.
+    <div className="relative z-10 flex flex-col gap-inline">
       <ul
         aria-label={t("notes-view-speakers")}
-        className="flex flex-wrap gap-inline"
+        className="flex flex-wrap gap-inline outline-none"
+        // Holds the keyboard through a drag (`use-speaker-drag`).
+        tabIndex={-1}
       >
         {speakers.map(({ name, share }, index) => {
           const voice = voiceNumber(name);
           const canHear = voice !== null && voices.includes(voice);
+          const isDragged = drag?.from === name;
           return (
             // Keyed by place, which a rename keeps, so the pill renamed is
             // the same pill and its avatar can change over where it stands.
             <li
-              className="flex items-center gap-inline rounded-full bg-fill p-1"
+              className={cn(
+                "flex items-center gap-inline rounded-full bg-fill p-1 transition-colors ease-out",
+                // Carried, it lets the pointer through to the pill under it,
+                // and lifts off the strip on a card's opaque face, so what it
+                // passes over does not show through it.
+                isDragged && "pointer-events-none relative z-10 bg-surface",
+                drag?.over === name && "bg-selected",
+              )}
+              data-speaker={name}
               // eslint-disable-next-line @eslint-react/no-array-index-key
               key={index}
+              onContextMenu={(event) => {
+                if (isReadOnly) return;
+                event.preventDefault();
+                onMenu(name, new DOMRect(event.clientX, event.clientY, 1, 1));
+              }}
+              onKeyDown={(event) => {
+                if (
+                  isReadOnly ||
+                  !(
+                    event.key === "ContextMenu" ||
+                    (event.key === "F10" && event.shiftKey)
+                  )
+                )
+                  return;
+                event.preventDefault();
+                onMenu(name, event.currentTarget.getBoundingClientRect());
+              }}
+              // Captured, so a press on the avatar or the share, which the
+              // buttons keep to themselves, can still carry the pill.
+              onPointerDownCapture={(event) => {
+                press(event, name);
+              }}
+              style={
+                isDragged
+                  ? {
+                      transform: `translate(${String(drag.offset.x)}px, ${String(drag.offset.y)}px)`,
+                      transition: drag.isReturning
+                        ? `transform ${motionDurationCss("travel")} ease-out`
+                        : undefined,
+                    }
+                  : undefined
+              }
             >
               <VoiceAvatar
                 isPlaying={canHear && playingVoice === voice}
