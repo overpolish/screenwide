@@ -27,7 +27,13 @@ pub(crate) mod viewport;
 pub(crate) use input::{dispatch_input, dispatch_label, dispatch_viewport, visual_result};
 pub use snapshot::RulerState;
 
+/// The Ruler's window while a session uses it. Its host is kept hidden
+/// between sessions (`on_demand`), when nothing but the next session may
+/// show it, move it or change its level.
 fn ruler_windows(app: &AppHandle) -> Vec<tauri::WebviewWindow> {
+  if !is_active(app) {
+    return Vec::new();
+  }
   app
     .get_webview_window(WindowLabel::Ruler.as_str())
     .into_iter()
@@ -41,10 +47,7 @@ fn close_ruler_windows(app: &AppHandle) {
 pub fn dismiss(app: &AppHandle) {
   screenshot_mode::reset();
   island::withdraw(app);
-  // The host is kept between sessions, hidden, so only a shown one was in use.
-  let had_windows = ruler_windows(app)
-    .iter()
-    .any(|window| window.is_visible().unwrap_or(false));
+  let had_windows = !ruler_windows(app).is_empty();
   close_ruler_windows(app);
   #[cfg(target_os = "macos")]
   if let Err(error) = crate::osc::cursor_macos::release_ruler(app) {

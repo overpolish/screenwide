@@ -95,7 +95,7 @@ fn close_windows(windows: Vec<tauri::WebviewWindow>) {
     let _ = native_region::set_snapshot_presented(&window, false);
     let _ = native_region::clear_region(&window);
     let _ = native_region::set_desktop_presented(&window, false);
-    let _ = crate::app_windows::hide(&window);
+    crate::capture_overlays::put_host_away(&window);
   }
 }
 

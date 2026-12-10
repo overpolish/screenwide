@@ -88,7 +88,13 @@ pub struct TextRecognitionResult {
   pub tables: Vec<screenwide_tables::Table>,
 }
 
+/// The recognition window while a session uses it. Its host is kept hidden
+/// between sessions (`on_demand`), when nothing but the next session may
+/// show it, move it or change its level.
 fn recognition_windows(app: &AppHandle) -> Vec<tauri::WebviewWindow> {
+  if !is_active(app) {
+    return Vec::new();
+  }
   app
     .get_webview_window(WindowLabel::TextRecognition.as_str())
     .into_iter()
@@ -135,10 +141,7 @@ fn close_recognition_windows(app: &AppHandle, except: Option<&str>) {
 pub fn dismiss(app: &AppHandle) {
   // Before the overlay is hidden: on Windows the island is owned by it.
   island::withdraw(app);
-  // The host is kept between sessions, hidden, so only a shown one was in use.
-  let had_windows = recognition_windows(app)
-    .iter()
-    .any(|window| window.is_visible().unwrap_or(false));
+  let had_windows = !recognition_windows(app).is_empty();
   close_recognition_windows(app, None);
   #[cfg(target_os = "macos")]
   if let Err(error) = crate::osc::cursor_macos::release_text_recognition(app) {

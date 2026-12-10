@@ -133,7 +133,20 @@ pub async fn host_over(
   window
     .set_size(*monitor.size())
     .and_then(|()| window.set_position(*monitor.position()))
+    .and_then(|()| window.set_ignore_cursor_events(false))
     .map_err(|error| error.to_string())?;
   set_level(&window, FOREGROUND_LEVEL)?;
   Ok(window)
+}
+
+/// Hides an overlay host kept for its next session ([`host_over`]). The
+/// session made it the app's main and key window, which macOS orders back to
+/// the front when the app is next activated, where, transparent and over
+/// every display, it would take every click unseen: it gives both up first,
+/// and lets clicks through until a session shows it again.
+pub fn put_host_away(window: &tauri::WebviewWindow) {
+  #[cfg(target_os = "macos")]
+  crate::osc::cursor_macos::prepare_window_close(window);
+  let _ = window.set_ignore_cursor_events(true);
+  let _ = crate::app_windows::hide(window);
 }
