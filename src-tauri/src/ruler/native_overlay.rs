@@ -144,7 +144,8 @@ pub(super) fn set_screenshot_mode(
 }
 
 /// Teardown order is load-bearing: the native surfaces must be concealed
-/// before the webview that owns them closes, because the peers outlive it.
+/// before the window that owns them is hidden, because the peers are windows
+/// of their own. The window is kept for the next session (`on_demand`).
 fn close_windows(windows: Vec<tauri::WebviewWindow>) {
   native_region::release_keyboard(native_region::KeyboardOwner::Ruler);
   for window in windows {
@@ -152,7 +153,7 @@ fn close_windows(windows: Vec<tauri::WebviewWindow>) {
     let _ = native_region::set_snapshot_presented(&window, false);
     let _ = native_region::clear_region(&window);
     let _ = native_region::set_desktop_presented(&window, false);
-    let _ = window.close();
+    let _ = crate::app_windows::hide(&window);
   }
 }
 

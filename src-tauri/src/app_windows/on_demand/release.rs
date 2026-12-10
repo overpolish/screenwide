@@ -1,19 +1,21 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Letting go of the on-demand windows nobody closes. The region overlay and
-//! the shared menu window are put away by what used them, never closed, and
-//! the screenshot editor may be built for a screenshot that never comes, so
-//! each is destroyed once it has stayed hidden, with nothing needing it, for
+//! Letting go of the on-demand windows nobody closes. The overlays and the
+//! shared menu window are put away by what used them, never closed, and the
+//! screenshot editor may be built for a screenshot that never comes, so each
+//! is destroyed once it has stayed hidden, with nothing needing it, for
 //! [`GRACE`]. The grace keeps a quick hide and show, such as a mode change or
-//! a second menu, from paying for a new window each time.
+//! a second menu, from paying for a new window each time. On mains power
+//! nothing is let go ([`keep_unused`]): building a window again costs
+//! seconds on a laptop saving power, and power is not short.
 //!
 //! A window is looked at only every [`CHECK`], and a quick use can start and
 //! end between two looks, so each hide is noted as it happens and the grace
 //! counts from the latest one.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -32,6 +34,14 @@ static WATCHES: LazyLock<Mutex<HashMap<WindowLabel, u64>>> = LazyLock::new(Defau
 static NEXT_WATCH: AtomicU64 = AtomicU64::new(0);
 /// When each watched window was last put away.
 static HIDDEN_AT: LazyLock<Mutex<HashMap<WindowLabel, Instant>>> = LazyLock::new(Default::default);
+/// Whether windows are kept however long they go unused.
+static KEPT: AtomicBool = AtomicBool::new(false);
+
+/// Keeps the watched windows however long they go unused, or lets each go
+/// again once it has stayed unused for the grace, counted from now.
+pub(crate) fn keep_unused(keep: bool) {
+  KEPT.store(keep, Ordering::Relaxed);
+}
 
 fn is_current(label: WindowLabel, watch: u64) -> bool {
   WATCHES
@@ -87,7 +97,7 @@ pub(super) fn when_unused(app: &AppHandle, label: WindowLabel, needed: fn(&AppHa
         let Some(window) = app.get_webview_window(label.as_str()) else {
           return;
         };
-        if window.is_visible().unwrap_or(true) || needed(&app) {
+        if window.is_visible().unwrap_or(true) || KEPT.load(Ordering::Relaxed) || needed(&app) {
           unused_since = None;
           continue;
         }

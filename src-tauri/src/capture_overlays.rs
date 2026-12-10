@@ -120,3 +120,20 @@ pub fn monitor_layout(app: &AppHandle) -> Result<Vec<(u32, f64, tauri::Monitor)>
     })
     .collect()
 }
+
+/// The window `label`'s native overlay is hosted in, built first if it is
+/// not, laid over `monitor`. It is kept hidden between sessions, so a session
+/// started on another monitor moves it there.
+pub async fn host_over(
+  app: &AppHandle,
+  label: WindowLabel,
+  monitor: &tauri::Monitor,
+) -> Result<tauri::WebviewWindow, String> {
+  let window = crate::app_windows::on_demand::opened(app, label).await?;
+  window
+    .set_size(*monitor.size())
+    .and_then(|()| window.set_position(*monitor.position()))
+    .map_err(|error| error.to_string())?;
+  set_level(&window, FOREGROUND_LEVEL)?;
+  Ok(window)
+}

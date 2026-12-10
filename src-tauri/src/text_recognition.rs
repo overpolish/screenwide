@@ -6,7 +6,7 @@
 use std::sync::{Mutex, PoisonError};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, WebviewUrl};
+use tauri::{AppHandle, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
 use crate::user_work::UserActivity;
@@ -133,9 +133,12 @@ fn close_recognition_windows(app: &AppHandle, except: Option<&str>) {
 }
 
 pub fn dismiss(app: &AppHandle) {
-  // Before the overlay closes: on Windows the island is owned by it.
+  // Before the overlay is hidden: on Windows the island is owned by it.
   island::withdraw(app);
-  let had_windows = !recognition_windows(app).is_empty();
+  // The host is kept between sessions, hidden, so only a shown one was in use.
+  let had_windows = recognition_windows(app)
+    .iter()
+    .any(|window| window.is_visible().unwrap_or(false));
   close_recognition_windows(app, None);
   #[cfg(target_os = "macos")]
   if let Err(error) = crate::osc::cursor_macos::release_text_recognition(app) {
@@ -179,6 +182,8 @@ pub async fn start(app: &AppHandle) -> Result<(), String> {
 
 async fn start_session(app: &AppHandle, generation: u64) -> Result<(), String> {
   let monitors = capture_overlays::monitor_layout(app)?;
+  // Built while the desktop freezes where it has been let go or never built.
+  crate::app_windows::on_demand::prepare(app, WindowLabel::TextRecognition);
   let snapshots = snapshot::freeze(app, &monitors).await?;
   let native_snapshots = snapshots
     .iter()
@@ -190,39 +195,19 @@ async fn start_session(app: &AppHandle, generation: u64) -> Result<(), String> {
   {
     return Ok(());
   }
-  let (anchor_id, anchor_scale, anchor_monitor) = monitors
+  let (anchor_id, _, anchor_monitor) = monitors
     .first()
     .ok_or_else(|| "No monitor is available for text recognition".to_owned())?;
   let anchor_id = *anchor_id;
-  let position = anchor_monitor.position().to_logical::<f64>(*anchor_scale);
-  let size = anchor_monitor.size().to_logical::<f64>(*anchor_scale);
-  let window = crate::app_windows::webview_window(
-    app,
-    WindowLabel::TextRecognition.as_str(),
-    WebviewUrl::App("/text-recognition".into()),
-  )
-  .accept_first_mouse(true)
-  .always_on_top(true)
-  .decorations(false)
-  // Building must not make the window key while the global shortcut event is
-  // still unwinding. The cursor lease promotes it only after snapshots and
-  // native surfaces are ready for interaction.
-  .focused(!cfg!(target_os = "macos"))
-  .inner_size(size.width, size.height)
-  .position(position.x, position.y)
-  .resizable(false)
-  .shadow(false)
-  .skip_taskbar(true)
-  .transparent(true)
-  .visible(false)
-  .visible_on_all_workspaces(true)
-  .build()
-  .map_err(|error| error.to_string())?;
+  let window =
+    capture_overlays::host_over(app, WindowLabel::TextRecognition, anchor_monitor).await?;
+  if app.state::<TextRecognitionState>().active_generation() != Some(generation) {
+    return Ok(());
+  }
   #[cfg(not(target_os = "windows"))]
   window
     .set_content_protected(true)
     .map_err(|error| error.to_string())?;
-  capture_overlays::set_level(&window, capture_overlays::FOREGROUND_LEVEL)?;
 
   let native_installed = adapter::install(&window, anchor_id, &native_snapshots)?;
   if native_installed {

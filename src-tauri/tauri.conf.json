@@ -151,6 +151,38 @@
         "visible": false
       },
       {
+        "label": "ruler",
+        "create": false,
+        "title": "Ruler",
+        "url": "/ruler",
+        "acceptFirstMouse": true,
+        "alwaysOnTop": true,
+        "decorations": false,
+        "focus": false,
+        "resizable": false,
+        "shadow": false,
+        "skipTaskbar": true,
+        "transparent": true,
+        "visible": false,
+        "visibleOnAllWorkspaces": true
+      },
+      {
+        "label": "text-recognition",
+        "create": false,
+        "title": "Text Recognition",
+        "url": "/text-recognition",
+        "acceptFirstMouse": true,
+        "alwaysOnTop": true,
+        "decorations": false,
+        "focus": false,
+        "resizable": false,
+        "shadow": false,
+        "skipTaskbar": true,
+        "transparent": true,
+        "visible": false,
+        "visibleOnAllWorkspaces": true
+      },
+      {
         "label": "standalone-listbox",
         "create": false,
         "title": "Listbox",

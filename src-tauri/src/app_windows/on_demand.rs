@@ -2,19 +2,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The windows built when first wanted rather than at launch: both editors
-//! and their tool panels, Projects, Settings, the region overlay, the shared
-//! menu window and Glide. Each is built from its `tauri.conf.json` entry and
-//! destroyed when it closes, so a Screenwide with nothing open holds only the
-//! island, which must appear the moment a shortcut asks, and Glide while it is
-//! on and licensed (`crate::glide::window`). The region overlay and the menu
-//! window are never closed by what uses them, and the screenshot editor is
-//! built while an area is drawn for it, so they go once they have stayed
-//! hidden for a while (`release`).
+//! and their tool panels, Projects, Settings, the region overlay, the Ruler's
+//! and Text Recognition's overlay hosts, the shared menu window and Glide.
+//! Each is built from its `tauri.conf.json` entry and destroyed when it
+//! closes, so a Screenwide with nothing open holds only the island, which
+//! must appear the moment a shortcut asks, and Glide while it is on and
+//! licensed (`crate::glide::window`). The overlays and the menu window are
+//! never closed by what uses them, and the screenshot editor is built while
+//! an area is drawn for it, so they go once they have stayed hidden for a
+//! while, except on mains power (`release`).
 //!
 //! A new window is shown only once its page says it has rendered
 //! (`window_ready`), so it never appears empty; what asked for it waits until
-//! then. Building runs off the main thread: WebView2 cannot create a webview
-//! from inside a command the main thread is answering.
+//! then. An overlay host's page loads nothing, so it is ready once built.
+//! Building runs off the main thread: WebView2 cannot create a webview from
+//! inside a command the main thread is answering.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -30,6 +32,7 @@ mod readiness;
 mod release;
 use creation::build_in_background;
 use readiness::{failed, ready, reopened};
+pub(crate) use release::keep_unused;
 
 const ON_DEMAND: &[WindowLabel] = &[
   WindowLabel::EditorRecording,
@@ -39,9 +42,15 @@ const ON_DEMAND: &[WindowLabel] = &[
   WindowLabel::Projects,
   WindowLabel::Settings,
   WindowLabel::RegionSelector,
+  WindowLabel::Ruler,
+  WindowLabel::TextRecognition,
   WindowLabel::StandaloneListbox,
   WindowLabel::Glide,
 ];
+
+/// The hosts for a native overlay, whose page renders nothing and so never
+/// says it is ready (`window-routes.ts`).
+const NATIVE_HOSTS: &[WindowLabel] = &[WindowLabel::Ruler, WindowLabel::TextRecognition];
 
 /// Whether `label`'s window is built when wanted, by [`open`], rather than at
 /// launch.

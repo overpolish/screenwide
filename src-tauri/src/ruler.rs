@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: Elastic-2.0
 
-use tauri::{AppHandle, Manager, WebviewUrl};
+use tauri::{AppHandle, Manager};
 
 use crate::{app_windows::WindowLabel, capture_overlays, screenshots};
 
@@ -41,7 +41,10 @@ fn close_ruler_windows(app: &AppHandle) {
 pub fn dismiss(app: &AppHandle) {
   screenshot_mode::reset();
   island::withdraw(app);
-  let had_windows = !ruler_windows(app).is_empty();
+  // The host is kept between sessions, hidden, so only a shown one was in use.
+  let had_windows = ruler_windows(app)
+    .iter()
+    .any(|window| window.is_visible().unwrap_or(false));
   close_ruler_windows(app);
   #[cfg(target_os = "macos")]
   if let Err(error) = crate::osc::cursor_macos::release_ruler(app) {
@@ -119,10 +122,12 @@ pub async fn start(app: &AppHandle) -> Result<(), String> {
 
 async fn start_native(app: &AppHandle, generation: u64) -> Result<(), String> {
   let monitors = capture_overlays::monitor_layout(app)?;
+  // Built while the desktop freezes where it has been let go or never built.
+  crate::app_windows::on_demand::prepare(app, WindowLabel::Ruler);
   // Out at once, so the start shows while the desktop freezes and the
-  // overlay is built. It stays on screen and changes into the Ruler's tools
-  // over the frozen desktop, so it is kept out of the desktop it is frozen
-  // from.
+  // overlay is readied. It stays on screen and changes into the Ruler's
+  // tools over the frozen desktop, so it is kept out of the desktop it is
+  // frozen from.
   island::come_out(app);
   island::keep_out_of_captures(app, true).await;
   let ids = monitors.iter().map(|(id, _, _)| *id).collect::<Vec<_>>();
@@ -136,31 +141,13 @@ async fn start_native(app: &AppHandle, generation: u64) -> Result<(), String> {
   if !app.state::<RulerState>().is_current(generation) {
     return Ok(());
   }
-  let (anchor_id, anchor_scale, anchor_monitor) = monitors
+  let (anchor_id, _, anchor_monitor) = monitors
     .first()
     .ok_or_else(|| "No monitor is available for Ruler".to_owned())?;
-  let position = anchor_monitor.position().to_logical::<f64>(*anchor_scale);
-  let size = anchor_monitor.size().to_logical::<f64>(*anchor_scale);
-  let window = crate::app_windows::webview_window(
-    app,
-    WindowLabel::Ruler.as_str(),
-    WebviewUrl::App("/ruler".into()),
-  )
-  .accept_first_mouse(true)
-  .always_on_top(true)
-  .decorations(false)
-  .focused(false)
-  .inner_size(size.width, size.height)
-  .position(position.x, position.y)
-  .resizable(false)
-  .shadow(false)
-  .skip_taskbar(true)
-  .transparent(true)
-  .visible(false)
-  .visible_on_all_workspaces(true)
-  .build()
-  .map_err(|error| error.to_string())?;
-  capture_overlays::set_level(&window, capture_overlays::FOREGROUND_LEVEL)?;
+  let window = capture_overlays::host_over(app, WindowLabel::Ruler, anchor_monitor).await?;
+  if !app.state::<RulerState>().is_current(generation) {
+    return Ok(());
+  }
   let binding = adapter::install(&window, *anchor_id, &snapshots)?;
   if !app
     .state::<RulerState>()

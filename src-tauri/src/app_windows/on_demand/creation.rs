@@ -8,7 +8,8 @@ use tauri::{AppHandle, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEv
 
 use super::super::WindowLabel;
 use super::{
-  destroyed, failed, prepare, ready, state, tool_panel_of, READY_TIMEOUT, TITLE_BAR_IN_PAGE,
+  destroyed, failed, prepare, ready, state, tool_panel_of, NATIVE_HOSTS, READY_TIMEOUT,
+  TITLE_BAR_IN_PAGE,
 };
 
 pub(super) fn build_in_background(
@@ -38,7 +39,9 @@ pub(super) fn build_in_background(
     if let Some(panel) = tool_panel_of(label) {
       prepare(&app, panel);
     }
-    std::thread::sleep(READY_TIMEOUT);
+    if !NATIVE_HOSTS.contains(&label) {
+      std::thread::sleep(READY_TIMEOUT);
+    }
     ready(&app, label, Some(build));
   });
 }
@@ -102,6 +105,13 @@ fn set_up(app: &AppHandle, label: WindowLabel, window: &WebviewWindow) -> tauri:
       #[cfg(target_os = "macos")]
       super::super::hide(window)?;
       super::release::when_unused(app, label, super::super::region::region_selector_needed);
+    }
+    // A native overlay's host, built hidden and kept between its sessions.
+    WindowLabel::Ruler => {
+      super::release::when_unused(app, label, crate::ruler::is_active);
+    }
+    WindowLabel::TextRecognition => {
+      super::release::when_unused(app, label, crate::text_recognition::is_active);
     }
     _ => {
       #[cfg(not(target_os = "macos"))]
