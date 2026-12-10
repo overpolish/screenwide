@@ -3,7 +3,9 @@
 
 import { useEffect, useRef } from "react";
 
+import { t } from "../../../i18n/i18n";
 import { cn } from "../../../lib/styling";
+import { CircularProgress } from "../../../primitives/circular-progress/circular-progress";
 
 import { paintStill } from "./paint-pictures";
 import {
@@ -27,7 +29,8 @@ import { useSystemCursor } from "./use-system-cursor";
 // outside the app, the box shows the desktop alone, drained of colour when
 // off. A tool's desktop is wider than its box and centred in it, so it is
 // never repainted as the window resizes; a recording keeps the desktop's
-// proportions, as tall as the box's parent lets it be.
+// proportions, as tall as the box's parent lets it be. Until the app's
+// picture has drawn, a ring over the desktop says it is on its way.
 
 export function SettingsPreview({
   className,
@@ -62,7 +65,7 @@ export function SettingsPreview({
     });
   }, [notch, values, wallpaper]);
 
-  const isNative = useSettingsPreview({
+  const { isLoading, isNative } = useSettingsPreview({
     cursorRef,
     desktop: { notch, wallpaper },
     isOn,
@@ -123,6 +126,14 @@ export function SettingsPreview({
               marginTop: -cursor.hotspotY,
               width: cursor.width,
             }}
+          />
+        </div>
+      ) : null}
+      {isLoading ? (
+        <div className="absolute inset-0 grid place-items-center">
+          <CircularProgress
+            aria-label={t("settings-preview-loading")}
+            isIndeterminate
           />
         </div>
       ) : null}

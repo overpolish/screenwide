@@ -46,6 +46,7 @@ mod precompiled_shaders {
 }
 #[cfg(target_os = "windows")]
 mod raw_mouse;
+mod ready_on_mains;
 mod recording;
 mod recording_inputs;
 mod recording_sources;

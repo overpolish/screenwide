@@ -19,7 +19,11 @@ use screenwide_settings_preview::placement::PreviewPlacement;
 use screenwide_settings_preview::scene::{PreviewInput, PreviewScene};
 use screenwide_settings_preview::{HostWindow, Message, Preview, Renderer, Stacking};
 use tauri::ipc::{InvokeBody, Request};
-use tauri::WebviewWindow;
+use tauri::{Emitter, WebviewWindow};
+
+/// Sent to a window with a preview's id once it has shown what it draws,
+/// so the page stops showing that it is loading.
+const READY_EVENT: &str = "settings-preview://ready";
 
 struct Open {
   preview: Preview,
@@ -104,6 +108,12 @@ pub async fn open_settings_preview(
   };
   let mut pictures = pictures(&request)?;
   let host = host_window(&window)?;
+  let ready = {
+    let (window, id) = (window.clone(), id.clone());
+    Box::new(move || {
+      let _ = window.emit_to(window.label(), READY_EVENT, id);
+    })
+  };
   let preview = if scene.is_tool() {
     let picture = pictures.swap_remove(0);
     let tool = scene.clone();
@@ -112,17 +122,20 @@ pub async fn open_settings_preview(
     } else {
       Stacking::Below
     };
-    Preview::open(&host, stacking, move |drawable| {
+    Preview::open(&host, stacking, ready, move |drawable| {
       tool_renderer(tool, picture, size, drawable)
     })?
   } else {
-    Preview::open_recording(&host, scene.clone(), pictures, (size.width, size.height))?
+    let size = (size.width, size.height);
+    Preview::open_recording(&host, scene.clone(), pictures, size, ready)?
   };
   let replaced = PREVIEWS
     .lock()
     .map_err(|error| error.to_string())?
     .insert(key(&window, &id), Open { preview, scene });
-  drop(replaced);
+  if let Some(replaced) = replaced {
+    replaced.preview.close();
+  }
   Ok(())
 }
 
@@ -220,13 +233,17 @@ pub fn set_settings_preview_scene(
   Ok(())
 }
 
+/// Closes a preview without waiting for it: this runs on the main thread,
+/// and the preview's thread may be building pipelines for seconds.
 #[tauri::command]
 pub fn close_settings_preview(window: WebviewWindow, id: String) -> Result<(), String> {
   let closed = PREVIEWS
     .lock()
     .map_err(|error| error.to_string())?
     .remove(&key(&window, &id));
-  drop(closed);
+  if let Some(closed) = closed {
+    closed.preview.close();
+  }
   Ok(())
 }
 
@@ -252,5 +269,7 @@ pub(crate) fn close_window_previews(label: &str) {
       .collect();
     keys.iter().filter_map(|key| previews.remove(key)).collect()
   };
-  drop(closed);
+  for closed in closed {
+    closed.preview.close();
+  }
 }

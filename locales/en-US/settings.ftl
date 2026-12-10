@@ -484,6 +484,8 @@ settings-preview-dashboard-title = Weekly views
 settings-preview-desktop-projects = Projects
 settings-preview-desktop-screenshots = Screenshots
 settings-preview-desktop-notes = notes.txt
+# Read out while a setting's live picture is still being prepared.
+settings-preview-loading = Preparing the preview
 
 ## Licences
 

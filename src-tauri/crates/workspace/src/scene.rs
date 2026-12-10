@@ -103,10 +103,20 @@ impl WorkspaceScene {
   /// Opens the device the workspace draws on and starts building the canvas
   /// pipelines its frames take, in the background, so an editor opened later
   /// draws its first frame and its first annotation of any kind at once.
+  /// Each compositor builds its passes' pipelines as it is made, which the
+  /// system keeps once built, so one is made and dropped there too.
   pub fn prepare() -> Result<(), String> {
     let gpu = screenwide_gpu::shared(screenwide_gpu::Workload::Heavy)?;
     Compositor::prepare_preview(&gpu);
-    Ok(())
+    std::thread::Builder::new()
+      .name("workspace-prepare".to_owned())
+      .spawn(move || {
+        if let Err(error) = Compositor::new(&gpu) {
+          eprintln!("The editor's compositor could not be prepared: {error}");
+        }
+      })
+      .map(drop)
+      .map_err(|error| error.to_string())
   }
 
   /// The scene to change. Every hold counts as a change, so a picture drawn

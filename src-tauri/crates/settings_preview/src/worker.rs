@@ -47,11 +47,30 @@ pub trait Renderer {
 
   /// Draws what is due now.
   fn frame(&mut self) -> Option<Duration>;
+
+  /// Whether what it draws has reached the screen. A renderer built with
+  /// everything it draws with is ready as soon as it is made; one that
+  /// builds more as it first draws says so once a frame is shown.
+  fn has_shown(&self) -> bool {
+    true
+  }
 }
 
-pub(crate) fn run(mut renderer: Box<dyn Renderer>, messages: &Receiver<Message>) {
+/// Draws with `renderer` as `messages` ask until told to stop, calling
+/// `ready` once it has shown what it draws.
+pub(crate) fn run(
+  mut renderer: Box<dyn Renderer>,
+  messages: &Receiver<Message>,
+  ready: Box<dyn FnOnce() + Send>,
+) {
+  let mut ready = Some(ready);
   let mut due = renderer.frame().map(|wait| Instant::now() + wait);
   loop {
+    if renderer.has_shown() {
+      if let Some(ready) = ready.take() {
+        ready();
+      }
+    }
     let message = match due {
       Some(at) => messages.recv_timeout(at.saturating_duration_since(Instant::now())),
       None => messages.recv().map_err(|_| RecvTimeoutError::Disconnected),

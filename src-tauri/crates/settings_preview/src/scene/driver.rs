@@ -179,4 +179,10 @@ impl Renderer for SceneDriver {
       }
     }
   }
+
+  /// Its pipelines are built as it first composes, so it is ready once a
+  /// frame has reached the screen.
+  fn has_shown(&self) -> bool {
+    self.shown
+  }
 }

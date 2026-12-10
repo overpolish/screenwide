@@ -1450,6 +1450,7 @@ export type Messages = {
   "settings-preview-desktop-notes": null;
   "settings-preview-desktop-projects": null;
   "settings-preview-desktop-screenshots": null;
+  "settings-preview-loading": null;
   "settings-preview-note-first": null;
   "settings-preview-note-second": null;
   "settings-preview-note-title": null;

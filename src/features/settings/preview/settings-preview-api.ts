@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import type { PreviewInput } from "../../../bindings/PreviewInput";
 import type { PreviewPlacement } from "../../../bindings/PreviewPlacement";
@@ -75,3 +76,16 @@ export const setSettingsPreviewScene = (id: string, scene: PreviewScene) =>
 
 export const closeSettingsPreview = (id: string) =>
   invoke("close_settings_preview", { id });
+
+/** Calls `onReady` once the preview `id` has shown what it draws. Answers a
+ * function that stops listening, once listening has begun. */
+export const listenForSettingsPreviewReady = (
+  id: string,
+  onReady: () => void,
+) =>
+  getCurrentWindow().listen<string>(
+    "settings-preview://ready",
+    ({ payload }) => {
+      if (payload === id) onReady();
+    },
+  );

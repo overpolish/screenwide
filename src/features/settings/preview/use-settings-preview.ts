@@ -17,6 +17,7 @@ import {
 import { type SceneDesktop } from "./scenes/scene-kit";
 import {
   closeSettingsPreview,
+  listenForSettingsPreviewReady,
   openSettingsPreview,
   placeSettingsPreview,
   setSettingsPreviewScene,
@@ -31,7 +32,9 @@ import { useToolPointer } from "./use-tool-pointer";
 // running scene; another kind of scene opens a new one. Outside the app
 // nothing opens and the box keeps its still picture. Settings is hidden
 // rather than closed, so the native picture, which holds its renderer and
-// pictures on the GPU, is open only while the window is seen.
+// pictures on the GPU, is open only while the window is seen. Until the
+// native picture has drawn, which can take the graphics driver seconds the
+// first time, the preview says it is loading.
 
 export function useSettingsPreview({
   cursorRef,
@@ -50,6 +53,7 @@ export function useSettingsPreview({
   scene: SettingsPreviewScene;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [readyId, setReadyId] = useState<string | null>(null);
   const isPageVisible = usePageVisible();
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
@@ -60,17 +64,22 @@ export function useSettingsPreview({
     if (!isTauri() || !isPageVisible) return;
     const id = crypto.randomUUID();
     let closed = false;
-    const opened = paintPictures(sceneRef.current, { notch, wallpaper }).then(
-      async (pictures) => {
-        if (closed || !pictures) return false;
-        const current = sceneRef.current;
-        await openSettingsPreview(id, nativeScene(current), {
-          pictures,
-          size: pictureSize(current),
-        });
-        return true;
-      },
-    );
+    // Listening before the preview opens, so its first frame is heard.
+    const listening = listenForSettingsPreviewReady(id, () => {
+      if (!closed) setReadyId(id);
+    });
+    const opened = Promise.all([
+      paintPictures(sceneRef.current, { notch, wallpaper }),
+      listening,
+    ]).then(async ([pictures]) => {
+      if (closed || !pictures) return false;
+      const current = sceneRef.current;
+      await openSettingsPreview(id, nativeScene(current), {
+        pictures,
+        size: pictureSize(current),
+      });
+      return true;
+    });
     opened
       .then((open) => {
         if (open && !closed) setOpenId(id);
@@ -81,6 +90,10 @@ export function useSettingsPreview({
     return () => {
       closed = true;
       setOpenId(null);
+      setReadyId(null);
+      void listening.then((stop) => {
+        stop();
+      });
       // A close sent before the open lands would find nothing to close.
       void opened
         .catch(() => false)
@@ -131,5 +144,11 @@ export function useSettingsPreview({
     valuesRef: sceneRef,
   });
 
-  return openId !== null;
+  const isNative = openId !== null && readyId === openId;
+  return {
+    /** The native picture is being made and has not drawn yet. */
+    isLoading: isTauri() && isPageVisible && isOn && !isNative,
+    /** The native picture has drawn and shows in the box. */
+    isNative,
+  };
 }
