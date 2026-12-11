@@ -18,6 +18,10 @@ export type NotesDocument = {
   /** The heading's text; null when the file has none. */
   title: string | null;
   turns: readonly NotesTurn[];
+  /** The speakers the microphone heard in the room with whoever took the
+   * notes, by name. Kept with the project as `notPrivate` is, and follows
+   * each speaker as they are renamed. */
+  inRoom?: readonly string[];
   /** Words marked as not private, lower case, which are not pointed out.
    * Kept with the project rather than in the file, and part of the notes
    * here so marking one is undone like any other change. */
@@ -112,14 +116,33 @@ export const speakerName = (name: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Every turn of `from`'s given to `to`. */
+/** `inRoom` without the speakers who no longer say anything, so a name
+ * given later to someone else does not bring the look with it. */
+function withRoomKept(document: NotesDocument): NotesDocument {
+  if (!document.inRoom) return document;
+  const speakers = speakersOf(document);
+  return {
+    ...document,
+    inRoom: document.inRoom.filter((name) => speakers.includes(name)),
+  };
+}
+
+/** Every turn of `from`'s given to `to`. Renamed, someone heard in the room
+ * stays so; merged into a speaker already there, they take that speaker's
+ * place. */
 export function renameSpeaker(
   document: NotesDocument,
   from: string,
   to: string,
 ): NotesDocument {
+  const isMerge = speakersOf(document).includes(to);
+  const inRoom = document.inRoom?.flatMap((name) => {
+    if (name !== from) return [name];
+    return isMerge ? [] : [to];
+  });
   return {
     ...document,
+    inRoom,
     turns: document.turns.map((turn) =>
       turn.speaker === from ? { ...turn, speaker: to } : turn,
     ),
@@ -132,12 +155,12 @@ export function assignRun(
   run: NotesRun,
   speaker: string,
 ): NotesDocument {
-  return {
+  return withRoomKept({
     ...document,
     turns: document.turns.map((turn, index) =>
       index >= run.start && index < run.end ? { ...turn, speaker } : turn,
     ),
-  };
+  });
 }
 
 export function editTurn(
@@ -159,10 +182,10 @@ export function removeTurns(
   start: number,
   end: number,
 ): NotesDocument {
-  return {
+  return withRoomKept({
     ...document,
     turns: document.turns.filter((_, index) => index < start || index >= end),
-  };
+  });
 }
 
 /** The notes without anything `speaker` said. */
@@ -170,8 +193,13 @@ export function removeSpeaker(
   document: NotesDocument,
   speaker: string,
 ): NotesDocument {
-  return {
+  return withRoomKept({
     ...document,
     turns: document.turns.filter((turn) => turn.speaker !== speaker),
-  };
+  });
 }
+
+/** Whether the microphone heard `speaker` in the room with whoever took the
+ * notes. */
+export const isInRoom = (document: NotesDocument, speaker: string) =>
+  document.inRoom?.includes(speaker) ?? false;

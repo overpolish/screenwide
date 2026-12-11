@@ -12,6 +12,8 @@ use std::time::{Duration, SystemTime};
 
 use screenwide_speech::runner::notes::VoiceClip;
 
+use super::speakers::Voice;
+
 /// The folder in a notes project the clips are kept in.
 const FOLDER: &str = "voices";
 /// How long a clip is kept at most.
@@ -20,10 +22,13 @@ const RATE: u32 = 16_000;
 
 /// Saves the clip of each voice in `clips` that has a speaker number in the
 /// notes in `root`, `voices` being each number's voice from 1.
-pub fn save(root: &Path, clips: &[VoiceClip], voices: &[u32]) -> std::io::Result<()> {
+pub fn save(root: &Path, clips: &[VoiceClip], voices: &[Voice]) -> std::io::Result<()> {
   let folder = root.join(FOLDER);
   for clip in clips {
-    let Some(at) = voices.iter().position(|&voice| voice == clip.speaker) else {
+    let Some(at) = voices
+      .iter()
+      .position(|&voice| voice == (clip.source, clip.speaker))
+    else {
       continue;
     };
     std::fs::create_dir_all(&folder)?;
@@ -122,6 +127,8 @@ fn wav(samples: &[i16]) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+  use screenwide_speech::runner::notes::NoteSource;
+
   use super::*;
 
   #[test]
@@ -129,15 +136,28 @@ mod tests {
     let root = std::env::temp_dir().join(format!("screenwide-clips-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(&root).unwrap();
-    let clip = |speaker| VoiceClip {
+    let clip = |speaker, source, sample| VoiceClip {
       speaker,
-      samples: vec![1; 16],
+      samples: vec![sample; 16],
+      source,
     };
-    // The speaker model's voices 5 and 2 are speakers 1 and 2 in the notes;
-    // voice 7 said nothing written down.
-    save(&root, &[clip(2), clip(5), clip(7)], &[5, 2]).unwrap();
-    assert_eq!(kept(&root), [1, 2]);
-    assert_eq!(read(&root, 2).unwrap().len(), 44 + 32);
+    // The call's voices 5 and 2 are speakers 1 and 2 in the notes, and the
+    // room's voice 5 speaker 3; the call's voice 7 said nothing written down.
+    let voices = [
+      (NoteSource::System, 5),
+      (NoteSource::System, 2),
+      (NoteSource::Microphone, 5),
+    ];
+    let clips = [
+      clip(2, NoteSource::System, 1),
+      clip(5, NoteSource::System, 1),
+      clip(7, NoteSource::System, 1),
+      clip(5, NoteSource::Microphone, 3),
+    ];
+    save(&root, &clips, &voices).unwrap();
+    assert_eq!(kept(&root), [1, 2, 3]);
+    assert_eq!(read(&root, 1).unwrap()[44], 1);
+    assert_eq!(read(&root, 3).unwrap()[44], 3);
     forget_named(
       &root,
       "# Notes\n\n**Kevin:** Hi.\n\n**Speaker 2:** Hello.\n",

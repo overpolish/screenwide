@@ -145,6 +145,7 @@ fn start(app: &AppHandle, options: StartNotesOptions) -> Result<(), NotesProblem
     file: NOTES_FILE.to_owned(),
     duration_ms: None,
     not_private: Vec::new(),
+    in_room: Vec::new(),
   });
   screenwide_project::write(&project.file, &manifest).map_err(failed)?;
   let reporter = app.clone();

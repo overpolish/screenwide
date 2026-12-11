@@ -25,10 +25,12 @@ pub struct NotesModels {
 }
 
 /// The notes' last lines, when each voice in the computer's audio spoke,
-/// and a clip of each voice to tell who it is by.
+/// when each voice the microphone heard spoke where it heard more than the
+/// note taker, and a clip of each voice to tell who it is by.
 pub struct FinishedNotes {
   pub lines: Vec<NoteLine>,
   pub turns: Vec<SpeakerTurn>,
+  pub microphone_turns: Vec<SpeakerTurn>,
   pub voices: Vec<VoiceClip>,
 }
 
@@ -82,11 +84,13 @@ impl Transcriber {
       Reply::NotesFinished {
         lines,
         turns,
+        microphone_turns,
         voices,
         ..
       } => Ok(FinishedNotes {
         lines,
         turns,
+        microphone_turns,
         voices,
       }),
       _ => Err("The transcriber answered with something else".to_owned()),

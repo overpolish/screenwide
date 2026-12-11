@@ -26,6 +26,7 @@ import { VoiceAvatar } from "./voice-avatar";
 
 export function SpeakersStrip({
   chosen,
+  inRoom,
   isReadOnly,
   onChoose,
   onHearVoice,
@@ -38,6 +39,8 @@ export function SpeakersStrip({
 }: {
   /** The speakers whose words alone are shown; none shows everyone's. */
   chosen: readonly string[];
+  /** The speakers the microphone heard in the room with the note taker. */
+  inRoom: readonly string[];
   isReadOnly: boolean;
   /** Chooses `name`, or lets them go if they were chosen. */
   onChoose: (name: string) => void;
@@ -123,6 +126,7 @@ export function SpeakersStrip({
               }
             >
               <VoiceAvatar
+                isInRoom={inRoom.includes(name)}
                 isPlaying={canHear && playingVoice === voice}
                 name={name}
                 onHear={

@@ -52,6 +52,9 @@ pub(crate) fn stop(app: &AppHandle) {
       title.clone_from(&manifest.title);
       if let Some(notes) = manifest.notes.as_mut() {
         notes.duration_ms = Some(duration_ms);
+        if let Ok(in_room) = &finished {
+          notes.in_room.clone_from(in_room);
+        }
       }
       true
     });
@@ -71,7 +74,7 @@ pub(crate) fn stop(app: &AppHandle) {
     }
     screenwide_project::library::notify(&app);
     match finished {
-      Ok(()) => island::show_for_a_moment(
+      Ok(_) => island::show_for_a_moment(
         &app,
         NotesIslandState::Saved {
           file: project

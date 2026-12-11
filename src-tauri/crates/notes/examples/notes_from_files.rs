@@ -58,13 +58,14 @@ fn main() -> Result<(), String> {
   }
   let started = Instant::now();
   let finished = helper.finish_notes()?;
-  document.finish(finished.lines, finished.turns);
+  document.finish(finished.lines, finished.turns, finished.microphone_turns);
   let notes = Path::new(notes);
   document.save(notes).map_err(|error| error.to_string())?;
   let root = notes.parent().unwrap_or(Path::new("."));
   screenwide_notes::clips::save(root, &finished.voices, &document.voices())
     .map_err(|error| error.to_string())?;
   println!("{}", document.markdown());
+  println!("In the room: {:?}", document.in_room());
   println!("Finished in {} ms", started.elapsed().as_millis());
   Ok(())
 }

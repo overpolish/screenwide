@@ -44,6 +44,9 @@ pub struct Notes {
   /// The words marked as not private, lower case, which are not pointed
   /// out.
   pub not_private: Vec<String>,
+  /// The speakers the microphone heard in the room with whoever took the
+  /// notes, by name.
+  pub in_room: Vec<String>,
 }
 
 /// Shows the notes whose Markdown file is `notes` in the projects window.
@@ -107,19 +110,21 @@ pub fn read_notes(project: PathBuf) -> Result<Notes, String> {
     is_taking: super::is_taking_into(&project),
     title: screenwide_project::summarize(&project).title,
     not_private: notes.not_private,
+    in_room: notes.in_room,
   })
 }
 
-/// Saves `markdown` as the notes of `project`, whole or not at all, and
-/// `not_private`, lower case, as the words marked as not private in them,
-/// unless those notes are still being taken. Answers the numbers of the
-/// speakers whose voice can still be heard: a speaker named since is heard
-/// no more.
+/// Saves `markdown` as the notes of `project`, whole or not at all, with
+/// `not_private`, lower case, as the words marked as not private in them and
+/// `in_room` as the speakers heard in the room, unless those notes are still
+/// being taken. Answers the numbers of the speakers whose voice can still be
+/// heard: a speaker named since is heard no more.
 #[tauri::command]
 pub fn save_notes(
   project: PathBuf,
   markdown: String,
   not_private: Vec<String>,
+  in_room: Vec<String>,
 ) -> Result<Vec<u32>, String> {
   if super::is_taking_into(&project) {
     return Err("These notes are still being taken".to_owned());
@@ -129,8 +134,9 @@ pub fn save_notes(
   std::fs::write(&writing, &markdown).map_err(|error| error.to_string())?;
   std::fs::rename(writing, &file).map_err(|error| error.to_string())?;
   screenwide_project::update(&project, |manifest| match manifest.notes.as_mut() {
-    Some(notes) if notes.not_private != not_private => {
+    Some(notes) if notes.not_private != not_private || notes.in_room != in_room => {
       notes.not_private = not_private;
+      notes.in_room = in_room;
       true
     }
     _ => false,

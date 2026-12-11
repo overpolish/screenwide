@@ -22,6 +22,7 @@ import type { SensitiveLookup } from "../sensitive/use-sensitive";
 export function NotesRunSection({
   document,
   found,
+  isInRoom,
   isReadOnly,
   onChooseSpeaker,
   onEditTurn,
@@ -35,6 +36,9 @@ export function NotesRunSection({
   document: NotesDocument;
   /** Where a search found something, by turn. */
   found: ReadonlyMap<number, FoundRange[]>;
+  /** The run's speaker was heard by the microphone with the note taker,
+   * and is not yet named. */
+  isInRoom: boolean;
   isReadOnly: boolean;
   /** Opens the speakers to give this run to, under `anchor`. */
   onChooseSpeaker: (anchor: DOMRect) => void;
@@ -62,7 +66,7 @@ export function NotesRunSection({
     <section className="group flex flex-col gap-inline">
       {run.speaker === null ? null : (
         <div className="flex items-center gap-inline">
-          <SpeakerAvatar name={run.speaker} />
+          <SpeakerAvatar isInRoom={isInRoom} name={run.speaker} />
           <SpeakerLabel
             isReadOnly={isReadOnly}
             name={run.speaker}

@@ -45,4 +45,9 @@ tracks: ProjectTracks | null,
  * The start of a notes project's Markdown or a script's text, for its
  * card to show what was said or will be; None for other kinds.
  */
-opening: string | null, };
+opening: string | null, 
+/**
+ * The speakers in a notes project's notes the microphone heard in the
+ * room with whoever took them, by name; none for other kinds.
+ */
+inRoom: Array<string>, };

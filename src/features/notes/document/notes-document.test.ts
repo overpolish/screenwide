@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   assignRun,
   editTurn,
+  isInRoom,
   parseNotes,
   removeSpeaker,
   removeTurns,
@@ -135,5 +136,32 @@ describe("notes", () => {
       { end: 1, speaker: "Me", start: 0 },
       { end: 4, speaker: "Speaker 1", start: 1 },
     ]);
+  });
+
+  it("keep someone heard in the room so as they are named", () => {
+    const notes = { ...parseNotes(NOTES), inRoom: ["Speaker 2"] };
+    const named = renameSpeaker(notes, "Speaker 2", "Tom");
+    expect(isInRoom(named, "Tom")).toBe(true);
+    expect(isInRoom(named, "Speaker 2")).toBe(false);
+  });
+
+  it("give a merge the look of the speaker merged into", () => {
+    const notes = { ...parseNotes(NOTES), inRoom: ["Speaker 2"] };
+    expect(renameSpeaker(notes, "Speaker 2", "Speaker 1").inRoom).toEqual([]);
+    expect(renameSpeaker(notes, "Speaker 1", "Speaker 2").inRoom).toEqual([
+      "Speaker 2",
+    ]);
+  });
+
+  it("forget someone heard in the room once nothing of theirs is left", () => {
+    const notes = { ...parseNotes(NOTES), inRoom: ["Speaker 2"] };
+    expect(removeSpeaker(notes, "Speaker 2").inRoom).toEqual([]);
+    // A name given afterwards to someone on the call brings no look with it.
+    const reused = renameSpeaker(
+      removeSpeaker(notes, "Speaker 2"),
+      "Speaker 1",
+      "Speaker 2",
+    );
+    expect(isInRoom(reused, "Speaker 2")).toBe(false);
   });
 });

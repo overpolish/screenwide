@@ -19,6 +19,7 @@ const project = (title: string, createdMs: number | null): ProjectSummary => ({
   durationMs: null,
   expiresMs: null,
   file: `/projects/${title}.screenwide`,
+  inRoom: [],
   kind: "screen",
   modifiedMs: null,
   opening: null,

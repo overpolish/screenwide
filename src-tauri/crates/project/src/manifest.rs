@@ -163,9 +163,10 @@ pub struct ScreenshotManifest {
 }
 
 /// A notes project's notes: the Markdown file they are written in, relative
-/// to the project folder, how long the call they were taken from ran, and
-/// the words marked as not private in them, which are not pointed out
-/// again. Those are kept here rather than in the notes, which stay plain for
+/// to the project folder, how long the call they were taken from ran, the
+/// words marked as not private in them, which are not pointed out again, and
+/// the speakers the microphone heard in the room with whoever took them.
+/// Those are kept here rather than in the notes, which stay plain for
 /// whatever reads them.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -175,6 +176,10 @@ pub struct NotesManifest {
   pub duration_ms: Option<u64>,
   #[serde(default, skip_serializing_if = "Vec::is_empty")]
   pub not_private: Vec<String>,
+  /// By the names the notes give them, which follow them as they are
+  /// renamed.
+  #[serde(default, skip_serializing_if = "Vec::is_empty")]
+  pub in_room: Vec<String>,
 }
 
 /// A script project's script: the plain text file it is written in,

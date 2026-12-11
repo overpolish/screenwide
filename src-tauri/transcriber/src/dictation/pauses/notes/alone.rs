@@ -7,7 +7,7 @@
 //! voice never alone for a second is clipped from its turns, over another or
 //! not, so every speaker in the notes can be heard.
 
-use screenwide_transcriber::{SpeakerTurn, VoiceClip};
+use screenwide_transcriber::{NoteSource, SpeakerTurn, VoiceClip};
 
 use super::clip_window::{evened, liveliest, CLIP_MS};
 
@@ -41,10 +41,10 @@ pub fn stretches(turns: &[SpeakerTurn], speaker: u32) -> Vec<(u64, u64)> {
   alone
 }
 
-/// A clip of each voice in `turns` in `audio`: the few seconds with the
-/// most speech where it speaks alone, or in its turns where it is never
-/// alone for a second, brought to one level.
-pub fn clips(audio: &[i16], turns: &[SpeakerTurn]) -> Vec<VoiceClip> {
+/// A clip of each voice in `turns` in `audio`, which `source` heard: the few
+/// seconds with the most speech where it speaks alone, or in its turns where
+/// it is never alone for a second, brought to one level.
+pub fn clips(audio: &[i16], turns: &[SpeakerTurn], source: NoteSource) -> Vec<VoiceClip> {
   let mut speakers: Vec<u32> = turns.iter().map(|turn| turn.speaker).collect();
   speakers.sort_unstable();
   speakers.dedup();
@@ -69,7 +69,11 @@ pub fn clips(audio: &[i16], turns: &[SpeakerTurn]) -> Vec<VoiceClip> {
       }
       evened(&mut samples);
       faded(&mut samples);
-      Some(VoiceClip { speaker, samples })
+      Some(VoiceClip {
+        speaker,
+        samples,
+        source,
+      })
     })
     .collect()
 }
@@ -147,7 +151,7 @@ mod tests {
       turn(20_000, 20_500, 3),
     ];
     let audio = vec![1_000i16; 21_000 * RATE as usize];
-    let clips = clips(&audio, &turns);
+    let clips = clips(&audio, &turns, NoteSource::System);
     let lengths: Vec<(u32, usize)> = clips
       .iter()
       .map(|clip| (clip.speaker, clip.samples.len()))
@@ -176,7 +180,7 @@ mod tests {
       turn(4_000, 7_000, 2),
     ];
     let audio = vec![1_000i16; 10_000 * RATE as usize];
-    let clips = clips(&audio, &turns);
+    let clips = clips(&audio, &turns, NoteSource::System);
     let spans: Vec<(u32, usize)> = clips
       .iter()
       .map(|clip| (clip.speaker, clip.samples.len()))

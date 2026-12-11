@@ -26,4 +26,9 @@ voices: Array<number>,
  * The words marked as not private, lower case, which are not pointed
  * out.
  */
-notPrivate: Array<string>, };
+notPrivate: Array<string>, 
+/**
+ * The speakers the microphone heard in the room with whoever took the
+ * notes, by name.
+ */
+inRoom: Array<string>, };

@@ -40,6 +40,7 @@ const project = (
   durationMs: 94_000,
   expiresMs: null,
   file: `/Users/demo/Movies/Screenwide/${title}/${title}.screenwide`,
+  inRoom: [],
   kind: "screen",
   // Last edited when it was recorded, unless a project says otherwise.
   modifiedMs: overrides.createdMs ?? daysAgo(0, 10),

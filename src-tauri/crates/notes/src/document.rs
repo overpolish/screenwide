@@ -10,17 +10,17 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use screenwide_speech::runner::notes::{NoteLine, SpeakerTurn};
+use screenwide_speech::runner::notes::{NoteLine, NoteSource, SpeakerTurn};
 
 use super::echo::without_echo;
-use super::speakers::{attributed, Who};
+use super::speakers::{attributed, Told, Voice, Who};
 
 /// Notes being taken, or taken.
 #[derive(Debug, Default)]
 pub struct Document {
   title: String,
   lines: Vec<NoteLine>,
-  turns: Option<Vec<SpeakerTurn>>,
+  told: Option<Told>,
 }
 
 impl Document {
@@ -38,17 +38,18 @@ impl Document {
     self.lines.sort_by_key(|line| line.start_ms);
   }
 
-  /// Adds the last lines, and tells the voices apart by `turns`.
-  pub fn finish(&mut self, lines: Vec<NoteLine>, turns: Vec<SpeakerTurn>) {
+  /// Adds the last lines, and tells the voices apart by when each spoke on
+  /// the call and in the room.
+  pub fn finish(&mut self, lines: Vec<NoteLine>, call: Vec<SpeakerTurn>, room: Vec<SpeakerTurn>) {
     self.add(lines);
-    self.turns = Some(turns);
+    self.told = Some(Told { call, room });
   }
 
   pub fn markdown(&self) -> String {
     let lines = without_echo(&self.lines);
     let mut out = format!("# {}\n", self.title);
     let mut speaking = None;
-    for (who, text) in attributed(&lines, self.turns.as_deref()).said {
+    for (who, text) in attributed(&lines, self.told.as_ref()).said {
       if speaking == Some(who) {
         out.push(' ');
       } else {
@@ -65,9 +66,19 @@ impl Document {
     out
   }
 
-  /// The speaker model's voice for each speaker number in the notes, from 1.
-  pub fn voices(&self) -> Vec<u32> {
-    attributed(&without_echo(&self.lines), self.turns.as_deref()).voices
+  /// The voice for each speaker number in the notes, from 1.
+  pub fn voices(&self) -> Vec<Voice> {
+    attributed(&without_echo(&self.lines), self.told.as_ref()).voices
+  }
+
+  /// The labels of the speakers the microphone heard in the room with the
+  /// note taker, as the notes write them.
+  pub fn in_room(&self) -> Vec<String> {
+    (1..)
+      .zip(self.voices())
+      .filter(|(_, (source, _))| *source == NoteSource::Microphone)
+      .map(|(number, _)| label(Who::Speaker(number)))
+      .collect()
   }
 
   /// Writes the notes to `path`, whole or not at all.
@@ -144,6 +155,7 @@ mod tests {
         end_ms: 3_000,
         speaker: 2,
       }],
+      Vec::new(),
     );
     assert!(notes
       .markdown()

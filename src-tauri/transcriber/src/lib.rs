@@ -475,12 +475,16 @@ pub enum Reply {
     lines: Vec<NoteLine>,
   },
   /// The notes' last lines, in answer to [`Job::FinishNotes`], when each
-  /// voice in the computer's audio spoke over the whole call, and a clip of
-  /// each voice to tell who it is by.
+  /// voice in the computer's audio spoke over the whole call, when each
+  /// voice the microphone heard spoke where it heard more than one, and a
+  /// clip of each voice to tell who it is by.
   NotesFinished {
     id: u64,
     lines: Vec<NoteLine>,
     turns: Vec<SpeakerTurn>,
+    /// None where the microphone heard one voice, the note taker's.
+    #[serde(default)]
+    microphone_turns: Vec<SpeakerTurn>,
     #[serde(default)]
     voices: Vec<VoiceClip>,
   },
@@ -529,12 +533,13 @@ pub struct DictatedText {
 }
 
 /// Where a line of notes was heard.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum NoteSource {
-  /// The person taking the notes.
+  /// The person taking the notes, and whoever is in the room with them.
   Microphone,
   /// Everyone else on the call.
+  #[default]
   System,
 }
 
@@ -547,9 +552,8 @@ pub struct NoteLine {
   pub start_ms: u64,
   pub end_ms: u64,
   pub text: String,
-  /// The computer's audio's words with when each was said, so a stretch two
-  /// voices spoke in can be shared out between them; none from the
-  /// microphone.
+  /// The words with when each was said, so a stretch two voices spoke in
+  /// can be shared out between them.
   #[serde(default)]
   pub words: Vec<NoteWord>,
 }
@@ -564,8 +568,8 @@ pub struct NoteWord {
   pub end_ms: u64,
 }
 
-/// When one of the voices in the computer's audio spoke, `speaker` being the
-/// speaker model's number for that voice.
+/// When one of the voices in a source spoke, `speaker` being the speaker
+/// model's number for that voice in that source.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpeakerTurn {
@@ -574,14 +578,16 @@ pub struct SpeakerTurn {
   pub speaker: u32,
 }
 
-/// A few seconds of one voice in the computer's audio, alone where it ever
-/// speaks alone for a second, at [`SAMPLE_RATE`] as 16-bit PCM, `speaker`
-/// being the speaker model's number for it.
+/// A few seconds of one voice, alone where it ever speaks alone for a
+/// second, at [`SAMPLE_RATE`] as 16-bit PCM, `speaker` being the speaker
+/// model's number for it in `source`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceClip {
   pub speaker: u32,
   pub samples: Vec<i16>,
+  #[serde(default)]
+  pub source: NoteSource,
 }
 
 /// Something in a text that may be private, as `[start, end)` in UTF-16

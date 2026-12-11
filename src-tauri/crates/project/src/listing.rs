@@ -94,6 +94,9 @@ pub struct ProjectSummary {
   /// The start of a notes project's Markdown or a script's text, for its
   /// card to show what was said or will be; None for other kinds.
   pub opening: Option<String>,
+  /// The speakers in a notes project's notes the microphone heard in the
+  /// room with whoever took them, by name; none for other kinds.
+  pub in_room: Vec<String>,
 }
 
 /// How much of a notes or script file its card is given, in bytes.
@@ -165,6 +168,11 @@ pub fn summarize(file: &Path) -> ProjectSummary {
           ProjectKind::Recording | ProjectKind::Screenshot => None,
         }
         .and_then(|name| opening(file, name)),
+        in_room: manifest
+          .notes
+          .as_ref()
+          .map(|notes| notes.in_room.clone())
+          .unwrap_or_default(),
       }
     }
     Err(_) => ProjectSummary {
@@ -180,6 +188,7 @@ pub fn summarize(file: &Path) -> ProjectSummary {
       title,
       tracks: None,
       opening: None,
+      in_room: Vec::new(),
     },
   }
 }

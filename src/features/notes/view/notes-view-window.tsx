@@ -65,6 +65,7 @@ export function NotesViewWindow({
           if (disposed) return;
           reset({
             ...parseNotes(notes.markdown),
+            inRoom: notes.inRoom,
             notPrivate: notes.notPrivate,
           });
           setIsTaking(notes.isTaking);
@@ -97,9 +98,11 @@ export function NotesViewWindow({
 
   // Changes made here are saved a moment after the last; notes read afresh
   // are not written back. What waits is saved as the view goes, with the
-  // words marked as not private, which the project keeps.
+  // words marked as not private and the speakers heard in the room, which
+  // the project keeps.
   const editedRef = useRef(false);
   const pendingRef = useRef<{
+    inRoom: readonly string[];
     markdown: string;
     notPrivate: readonly string[];
   } | null>(null);
@@ -107,11 +110,7 @@ export function NotesViewWindow({
     const pending = pendingRef.current;
     pendingRef.current = null;
     if (pending === null) return Promise.resolve();
-    return saveNotes(
-      projectRef.current,
-      pending.markdown,
-      pending.notPrivate,
-    ).then(
+    return saveNotes(projectRef.current, pending).then(
       (kept) => {
         setSaveError(undefined);
         setVoices(kept);
@@ -127,6 +126,7 @@ export function NotesViewWindow({
     if (!document || !editedRef.current) return;
     editedRef.current = false;
     pendingRef.current = {
+      inRoom: document.inRoom ?? [],
       markdown: writeNotes(document),
       notPrivate: document.notPrivate ?? [],
     };

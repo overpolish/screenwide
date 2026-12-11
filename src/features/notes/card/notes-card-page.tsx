@@ -12,7 +12,14 @@ import { SpeakerAvatar } from "../speakers/speaker-avatar";
 /** How many runs of the opening are drawn; more never show on a card. */
 const RUNS = 4;
 
-export function NotesCardPage({ markdown }: { markdown: string }) {
+export function NotesCardPage({
+  inRoom,
+  markdown,
+}: {
+  /** The speakers the microphone heard in the room with the note taker. */
+  inRoom: readonly string[];
+  markdown: string;
+}) {
   const notes = parseNotes(markdown);
   return (
     <span
@@ -26,7 +33,11 @@ export function NotesCardPage({ markdown }: { markdown: string }) {
             {run.speaker === null ? (
               <span className="size-5 shrink-0" />
             ) : (
-              <SpeakerAvatar name={run.speaker} size="card" />
+              <SpeakerAvatar
+                isInRoom={inRoom.includes(run.speaker)}
+                name={run.speaker}
+                size="card"
+              />
             )}
             <span
               className="line-clamp-3 min-w-0 pt-0.5 text-caption text-fg-secondary"

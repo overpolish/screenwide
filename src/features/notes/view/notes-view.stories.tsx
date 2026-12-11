@@ -190,6 +190,26 @@ export const Filtered: Story = {
   },
 };
 
+export const InTheRoom: Story = {
+  args: {
+    document: {
+      ...parseNotes(`# Notes 2026-05-04 at 16.00.00
+
+**Speaker 1:** Can you all hear me? The line keeps dropping on my end.
+
+**Speaker 2:** We can. I'm here with Tom, we're sharing one laptop.
+
+**Tom:** Hi. Shall we start with the budget?
+
+**Speaker 1:** Yes, the budget first.
+`),
+      inRoom: ["Speaker 2", "Tom"],
+    },
+    title: "Notes 2026-05-04 at 16.00.00",
+    voices: [1, 2],
+  },
+};
+
 export const NamedSpeakers: Story = {
   args: {
     document: renameSpeaker(

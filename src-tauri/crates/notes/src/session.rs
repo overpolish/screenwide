@@ -57,7 +57,7 @@ pub enum Failure {
 pub struct Session {
   listening: Option<ListeningSession>,
   stop: Sender<Stop>,
-  worker: JoinHandle<Result<(), String>>,
+  worker: JoinHandle<Result<Vec<String>, String>>,
 }
 
 impl Session {
@@ -108,18 +108,19 @@ impl Session {
   }
 
   /// Stops listening, writes what is still to be written and tells the
-  /// voices apart, the file written a last time.
-  pub fn finish(self) -> Result<(), String> {
+  /// voices apart, the file written a last time. Answers the labels of the
+  /// speakers heard in the room, which the notes themselves do not say.
+  pub fn finish(self) -> Result<Vec<String>, String> {
     self.stop_with(Stop::Finish)
   }
 
   /// Stops listening and leaves the file as it stands, for notes being
   /// thrown away.
   pub fn abandon(self) -> Result<(), String> {
-    self.stop_with(Stop::Abandon)
+    self.stop_with(Stop::Abandon).map(drop)
   }
 
-  fn stop_with(mut self, stop: Stop) -> Result<(), String> {
+  fn stop_with(mut self, stop: Stop) -> Result<Vec<String>, String> {
     if let Some(listening) = self.listening.take() {
       listening.stop();
     }
@@ -177,13 +178,14 @@ enum Stop {
 }
 
 /// Feeds `runs` to `helper` until a stop comes, saving the lines as they are
-/// written, then finishes the notes unless they are abandoned.
+/// written, then finishes the notes unless they are abandoned, answering the
+/// speakers heard in the room.
 fn take(
   helper: &mut Transcriber,
   runs: &Receiver<Run>,
   stops: &Receiver<Stop>,
   (path, title): (PathBuf, String),
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
   let mut document = Document::new(title);
   document.save(&path).map_err(|error| error.to_string())?;
   let mut gathered: [Gathered; 2] = Default::default();
@@ -196,7 +198,7 @@ fn take(
   };
   loop {
     let stopping = match stops.try_recv() {
-      Ok(Stop::Abandon) => return Ok(()),
+      Ok(Stop::Abandon) => return Ok(Vec::new()),
       Ok(Stop::Finish) => true,
       Err(_) => false,
     };
@@ -229,13 +231,14 @@ fn take(
       }
     }
     let finished = helper.finish_notes()?;
-    document.finish(finished.lines, finished.turns);
+    document.finish(finished.lines, finished.turns, finished.microphone_turns);
     document.save(&path).map_err(|error| error.to_string())?;
     let root = path
       .parent()
       .ok_or_else(|| "The notes have no folder".to_owned())?;
-    return super::clips::save(root, &finished.voices, &document.voices())
-      .map_err(|error| error.to_string());
+    super::clips::save(root, &finished.voices, &document.voices())
+      .map_err(|error| error.to_string())?;
+    return Ok(document.in_room());
   }
 }
 

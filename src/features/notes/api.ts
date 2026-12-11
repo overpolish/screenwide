@@ -26,14 +26,18 @@ export const takePendingNotes = () =>
 export const readNotes = (project: string) =>
   invoke<Notes>("read_notes", { project });
 
-/** Saves the notes and the words marked as not private in them, lower
- * case, answering the numbers of the speakers whose voice can still be
- * heard: a speaker named since is heard no more. */
+/** Saves the notes, with the words marked as not private in them, lower
+ * case, and the speakers heard in the room, answering the numbers of the
+ * speakers whose voice can still be heard: a speaker named since is heard
+ * no more. */
 export const saveNotes = (
   project: string,
-  markdown: string,
-  notPrivate: readonly string[],
-) => invoke<number[]>("save_notes", { markdown, notPrivate, project });
+  notes: {
+    inRoom: readonly string[];
+    markdown: string;
+    notPrivate: readonly string[];
+  },
+) => invoke<number[]>("save_notes", { ...notes, project });
 
 /** A few seconds of speaker `number`'s voice, as a WAV file. */
 export const readVoiceClip = (project: string, number: number) =>

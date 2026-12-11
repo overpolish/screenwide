@@ -52,12 +52,12 @@ pub fn write(
         continue;
       }
     }
-    // The computer's audio is written word by word, so a stretch two voices
-    // spoke in can be shared out between them once they are told apart.
-    let mut run = run.clone();
-    if source == NoteSource::System {
-      run.timestamps = TimestampKind::Word;
-    }
+    // Written word by word, so a stretch two voices spoke in can be shared
+    // out between them once they are told apart, on the call or in the room.
+    let run = RunOptions {
+      timestamps: TimestampKind::Word,
+      ..run.clone()
+    };
     match session.run(&pcm, &run) {
       Ok(transcript) => {
         let text = transcript.text.trim().to_owned();

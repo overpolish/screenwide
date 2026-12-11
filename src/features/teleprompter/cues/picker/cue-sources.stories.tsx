@@ -23,6 +23,7 @@ const project = (
   durationMs,
   expiresMs: null,
   file: `/Movies/Screenwide/${title}/${title}.screenwide`,
+  inRoom: [],
   kind,
   modifiedMs: null,
   opening: null,

@@ -4,14 +4,16 @@
 //! Notes from a call: the microphone and the computer's audio, each its own
 //! track, written a stretch at a time once a pause ends it (`track`,
 //! `writing`). The audio stays in memory for as long as the notes are taken,
-//! never on disk, so the voices in the computer's audio can be told apart
-//! over the whole call once it ends (`speakers`): the speaker model reads a
-//! whole recording at once. All that is kept of it is a few seconds of each
-//! voice (`alone`), until whoever took the notes names its speaker.
+//! never on disk, so the voices in each can be told apart over the whole call
+//! once it ends (`speakers`): the speaker model reads a whole recording at
+//! once. The microphone's are people in the room, where it heard more than
+//! the note taker (`room`). All that is kept of the audio is a few seconds
+//! of each voice (`alone`), until whoever took the notes names its speaker.
 
 mod alone;
 mod bleed;
 mod clip_window;
+mod room;
 mod speakers;
 mod track;
 mod voices;
@@ -116,15 +118,29 @@ pub fn run<B: BufRead>(
           let _ = writer.join();
           let mut written = lock(&heard);
           let system = lock(&audio[index(NoteSource::System)]);
+          let microphone =
+            room::without_call(&lock(&audio[index(NoteSource::Microphone)]), &system);
+          let told = speakers
+            .turns(&system)
+            .and_then(|turns| Ok((turns, room::voices(speakers.turns(&microphone)?))));
           let reply = match written.failed.take() {
             Some(message) => failed(id, message),
-            None => match speakers.turns(&system) {
-              Ok(turns) => Reply::NotesFinished {
-                id,
-                lines: std::mem::take(&mut written.lines),
-                voices: alone::clips(&system, &turns),
-                turns,
-              },
+            None => match told {
+              Ok((turns, microphone_turns)) => {
+                let mut voices = alone::clips(&system, &turns, NoteSource::System);
+                voices.extend(alone::clips(
+                  &microphone,
+                  &microphone_turns,
+                  NoteSource::Microphone,
+                ));
+                Reply::NotesFinished {
+                  id,
+                  lines: std::mem::take(&mut written.lines),
+                  voices,
+                  turns,
+                  microphone_turns,
+                }
+              }
               Err(message) => failed(id, message),
             },
           };

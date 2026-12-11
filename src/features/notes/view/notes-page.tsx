@@ -8,6 +8,7 @@ import { boundsAnchor, usePopupMenu } from "../../popup-panel/use-popup-menu";
 import {
   assignRun,
   editTurn,
+  isInRoom,
   type NotesDocument,
   type NotesRun,
   removeSpeaker,
@@ -139,6 +140,7 @@ export function NotesPage({
       {speakers.length > 0 ? (
         <SpeakersStrip
           chosen={filter.chosen}
+          inRoom={document.inRoom ?? []}
           isReadOnly={isReadOnly}
           onChoose={filter.toggle}
           onHearVoice={onHearVoice}
@@ -180,6 +182,9 @@ export function NotesPage({
               <NotesRunSection
                 document={document}
                 found={found}
+                isInRoom={
+                  run.speaker !== null && isInRoom(document, run.speaker)
+                }
                 isReadOnly={isReadOnly}
                 onChooseSpeaker={(bounds) => {
                   void openMenu({
