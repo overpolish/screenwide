@@ -14,6 +14,21 @@ pub(super) fn pull_ruler(context: &Context) -> Option<RulerData> {
   Some(ruler_data(&app.state::<crate::ruler::RulerState>()))
 }
 
+/// The next session starts with no key held, label dragged or pan under way.
+/// The overlay is kept between sessions, and one closed mid-gesture never sees
+/// the key-up or release that would have cleared them.
+pub(crate) fn reset_ruler_input(window: &WebviewWindow) -> bool {
+  with_context(window, |context| {
+    context.is_ruler()
+      && context
+        .ruler
+        .lock()
+        .map(|mut session| *session = RulerSession::default())
+        .is_ok()
+  })
+  .unwrap_or(false)
+}
+
 /// Every dataset a frame draws, read off `state`.
 pub(crate) fn ruler_data(state: &crate::ruler::RulerState) -> RulerData {
   let (centerlines, inner_objects) = state.center_aids();

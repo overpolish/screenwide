@@ -33,7 +33,8 @@ pub(super) fn install(
         }
         let binding = native_region::configure_desktop_window(&window, anchor_id)?;
         let desktop = Rect::from_xywh(0.0, 0.0, binding.size.width, binding.size.height);
-        if !native_region::configure_desktop(&window, binding.clone(), None)
+        if !native_region::reset_ruler_input(&window)
+          || !native_region::configure_desktop(&window, binding.clone(), None)
           || !native_region::set_allow_drawing(&window, false)
           || !native_region::set_aspect(&window, None)
           || !native_region::set_show_frame(&window, false)

@@ -32,7 +32,11 @@ pub(super) fn install(
           return Err("Could not attach the native text selection surface".to_owned());
         }
         let binding = native_region::configure_desktop_window(&window, anchor_id)?;
-        if !native_region::configure_desktop(&window, binding, None)
+        // The host and its overlay are kept between sessions, so the last
+        // session's finished area would otherwise send every press to text
+        // selection instead of drawing.
+        if !native_region::reset_text_recognition_input(&window)
+          || !native_region::configure_desktop(&window, binding, None)
           || !native_region::set_allow_drawing(&window, true)
           || !native_region::set_aspect(&window, None)
           || !native_region::set_show_frame(&window, true)
