@@ -49,6 +49,17 @@ pub(crate) fn initialize(app: &AppHandle) {
     "process_started",
     json!({"version": env!("CARGO_PKG_VERSION")}),
   );
+  #[cfg(target_os = "macos")]
+  screenwide_event_tap::report_to(|interruption| {
+    record(
+      "event_tap_interrupted",
+      json!({
+        "tap": interruption.tap, "cause": format!("{:?}", interruption.cause),
+        "slowestCallbackMs": interruption.slowest.as_millis() as u64,
+        "restored": interruption.restored,
+      }),
+    );
+  });
 }
 
 /// Never wait for disk or for queue space from a global-shortcut callback.

@@ -28,6 +28,12 @@ pub(super) fn ignore_episode(phase: i64, mouse_modifier_down: bool) -> bool {
   ignoring
 }
 
+/// Stops ignoring an episode whose end was missed, which would otherwise
+/// cost the next one.
+pub(super) fn forget_episode() {
+  IGNORING.store(false, Ordering::Relaxed);
+}
+
 pub(super) fn ignore_pointer(
   app: &AppHandle,
   state: &SharedState,

@@ -35,8 +35,8 @@ pub(super) use access::{
   session_anchor,
 };
 pub(super) use flags::{
-  is_suppressing, is_suppressing_momentum, set_momentum_suppression, set_mouse_up_swallow,
-  set_suppression, take_mouse_up_swallow,
+  forget_latches, is_suppressing, is_suppressing_momentum, set_momentum_suppression,
+  set_mouse_up_swallow, set_suppression, take_mouse_up_swallow,
 };
 pub(super) use taps::register_tap;
 

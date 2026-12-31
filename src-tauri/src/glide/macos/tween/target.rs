@@ -9,7 +9,7 @@
 use cidre::{arc, ax, cf, cg};
 use tauri::{LogicalPosition, LogicalSize, WebviewWindow};
 
-use super::super::own_window::{decoration_size, logical_frame, min_outer_size};
+use super::super::own_window::{decoration_size, is_resizable, logical_frame, min_outer_size};
 
 /// The longest a single Accessibility set may block the tween thread. The
 /// default runs to seconds, which an unresponsive application would spend the
@@ -114,7 +114,7 @@ impl WindowTarget {
   pub(in crate::glide) fn is_resizable(&self) -> bool {
     match self {
       Self::Ax(element) => element.is_settable(ax::attr::size()).unwrap_or(false),
-      Self::Own(window) => window.is_resizable().unwrap_or(false),
+      Self::Own(window) => is_resizable(window),
     }
   }
 

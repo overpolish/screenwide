@@ -9,7 +9,7 @@ use crate::glide::{
     GlideFrame,
   },
   picker_cards::{self, PickerCard},
-  platform::cursor,
+  platform::{cursor, main_thread},
 };
 use core_graphics::geometry::CGPoint;
 use std::path::PathBuf;
@@ -24,7 +24,14 @@ pub(crate) struct Selection {
   icon_path: Option<PathBuf>,
 }
 
-fn snapshot(app: &AppHandle) -> Vec<Monitor> {
+/// The displays as they are now, or `None` when the main thread, which knows
+/// them, is too busy to say.
+fn snapshot(app: &AppHandle) -> Option<Vec<Monitor>> {
+  let displays = app.clone();
+  main_thread::read(app, move || read_displays(&displays))
+}
+
+fn read_displays(app: &AppHandle) -> Vec<Monitor> {
   let mut displays = Vec::new();
   let topology = match crate::monitor_topology::snapshot(app) {
     Ok(topology) => topology,
@@ -71,7 +78,7 @@ fn snapshot(app: &AppHandle) -> Vec<Monitor> {
 }
 
 pub(super) fn capture(app: &AppHandle, point: CGPoint) -> Option<Selection> {
-  let displays = snapshot(app);
+  let displays = snapshot(app)?;
   if displays.is_empty() {
     return None;
   }
@@ -162,10 +169,15 @@ pub(super) fn commit(app: &AppHandle, session: &mut Session) {
     return;
   }
   let selected = &selection.displays[selection.selected];
-  let Some(destination) = snapshot(app)
-    .into_iter()
-    .find(|monitor| monitor.id == selected.id)
-  else {
+  // A busy main thread is no sign the display has gone: the move goes to
+  // where it was when the glide opened.
+  let destination = match snapshot(app) {
+    Some(displays) => displays
+      .into_iter()
+      .find(|monitor| monitor.id == selected.id),
+    None => Some(selected.clone()),
+  };
+  let Some(destination) = destination else {
     eprintln!("Glide monitor move: selected display is no longer available");
     return;
   };

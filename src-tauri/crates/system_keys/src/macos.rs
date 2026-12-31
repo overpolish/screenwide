@@ -6,20 +6,18 @@
 //! off in the system's settings, the tap keeps nothing once the process is
 //! gone. Creating it needs Accessibility, which Screenwide asks for anyway.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use core_foundation::base::TCFType;
-use core_foundation::mach_port::CFMachPortRef;
-use core_foundation::runloop::{kCFRunLoopCommonModes, kCFRunLoopDefaultMode, CFRunLoop};
+use core_foundation::runloop::CFRunLoop;
 use core_graphics::event::{
-  CGEvent, CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
-  CGEventType, CallbackResult, EventField,
+  CGEvent, CGEventFlags, CGEventTapOptions, CGEventType, CallbackResult, EventField,
 };
+use screenwide_event_tap::Tap;
 
 use super::{OnKey, SystemKey};
 
@@ -36,10 +34,6 @@ const STOP_POLL: Duration = Duration::from_secs(1);
 /// key position, so these hold on every layout.
 const KEY_4: i64 = 0x15;
 const KEY_5: i64 = 0x17;
-
-extern "C" {
-  fn CGEventTapEnable(tap: CFMachPortRef, enable: bool);
-}
 
 #[derive(Clone, Copy, Default)]
 struct Modifiers {
@@ -87,8 +81,6 @@ struct TapState {
   on_press: OnPress,
   /// Keys whose press was taken, so their repeats and release are too.
   taken: RefCell<HashSet<i64>>,
-  /// The tap itself, for turning it back on when the system turns it off.
-  port: Cell<CFMachPortRef>,
 }
 
 impl TapState {
@@ -96,17 +88,6 @@ impl TapState {
     let pressed = match event_type {
       CGEventType::KeyDown => true,
       CGEventType::KeyUp => false,
-      // The system turns a tap off that keeps input waiting too long, and
-      // while secure input is on; it is turned back on, or the keys would
-      // quietly go back to the system.
-      CGEventType::TapDisabledByTimeout | CGEventType::TapDisabledByUserInput => {
-        let port = self.port.get();
-        if !port.is_null() {
-          // SAFETY: the tap's port, alive while its run loop calls back.
-          unsafe { CGEventTapEnable(port, true) };
-        }
-        return CallbackResult::Keep;
-      }
       _ => return CallbackResult::Keep,
     };
     let key = event.get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE);
@@ -137,43 +118,27 @@ fn run(on_press: OnPress, stopping: &AtomicBool, ready: &mpsc::Sender<Result<CFR
   let state = TapState {
     on_press,
     taken: RefCell::new(HashSet::new()),
-    port: Cell::new(std::ptr::null_mut()),
   };
-  // SAFETY: the tap only runs on this thread's run loop and is dropped below,
-  // before `state` it borrows.
-  let tap = unsafe {
-    CGEventTap::new_unchecked(
-      CGEventTapLocation::HID,
-      CGEventTapPlacement::HeadInsertEventTap,
-      CGEventTapOptions::Default,
-      vec![CGEventType::KeyDown, CGEventType::KeyUp],
-      |_, event_type, event| state.handle(event_type, event),
-    )
+  let tap = Tap {
+    name: "keys",
+    options: CGEventTapOptions::Default,
+    events: vec![CGEventType::KeyDown, CGEventType::KeyUp],
   };
-  let Ok(tap) = tap else {
+  let ran = tap.run(
+    |event_type, event| state.handle(event_type, event),
+    || {},
+    |running| {
+      let _ = ready.send(Ok(CFRunLoop::get_current()));
+      while !stopping.load(Ordering::Acquire) {
+        running.pump(STOP_POLL);
+      }
+    },
+  );
+  if ran.is_none() {
     let _ = ready.send(Err(
       "Could not take keys from the keyboard; Accessibility access is required".to_owned(),
     ));
-    return;
-  };
-  let Ok(source) = tap.mach_port().create_runloop_source(0) else {
-    let _ = ready.send(Err(
-      "Could not take keys from the keyboard: the event tap has no run loop source".to_owned(),
-    ));
-    return;
-  };
-  state.port.set(tap.mach_port().as_concrete_TypeRef());
-  let run_loop = CFRunLoop::get_current();
-  // SAFETY: a constant the framework defines.
-  run_loop.add_source(&source, unsafe { kCFRunLoopCommonModes });
-  tap.enable();
-  let _ = ready.send(Ok(run_loop));
-
-  while !stopping.load(Ordering::Acquire) {
-    // SAFETY: a constant the framework defines.
-    CFRunLoop::run_in_mode(unsafe { kCFRunLoopDefaultMode }, STOP_POLL, false);
   }
-  drop(tap);
 }
 
 pub(super) struct Hook {

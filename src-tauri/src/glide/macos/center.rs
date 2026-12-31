@@ -5,6 +5,7 @@ use cidre::cg;
 use core_graphics::geometry::CGPoint;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Monitor};
 
+use super::main_thread;
 use super::native_settings;
 use super::own_window::own_window_at;
 use super::titlebar::{ax_window_at, AxHit};
@@ -13,8 +14,8 @@ use crate::glide::core::GlideFrame;
 
 /// Centers the window under a global point on the monitor that point lies on,
 /// keeping the window's size. This runs on the event tap thread, like the
-/// titlebar hit test: the Accessibility messaging timeout is already short, and
-/// a main-thread hop would stall the tap. The travel is the same tween every
+/// titlebar hit test: the Accessibility messaging timeout is short, and so is
+/// the limit on what it asks the main thread. The travel is the same tween every
 /// glide runs through, and the settable guard the direct set used to make
 /// lives in the tween.
 pub(super) fn center_window_at(app: &AppHandle, point: CGPoint) {
@@ -83,11 +84,16 @@ pub(super) fn work_area_at(
   app: &AppHandle,
   point: CGPoint,
 ) -> Option<(LogicalPosition<f64>, LogicalSize<f64>)> {
-  let monitors = app.available_monitors().ok()?;
-  let monitor = monitors
-    .into_iter()
-    .find(|monitor| contains(monitor, point))
-    .or_else(|| app.primary_monitor().ok().flatten())?;
+  let displays = app.clone();
+  let monitor = main_thread::read(app, move || {
+    displays
+      .available_monitors()
+      .ok()?
+      .into_iter()
+      .find(|monitor| contains(monitor, point))
+      .or_else(|| displays.primary_monitor().ok().flatten())
+  })
+  .flatten()?;
 
   let scale = monitor.scale_factor();
   let work_area = monitor.work_area();

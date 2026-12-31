@@ -3,11 +3,8 @@
 
 use std::time::Duration;
 
-use core_foundation::runloop::{kCFRunLoopDefaultMode, CFRunLoop};
-use core_graphics::event::{
-  CGEvent, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventType,
-  CallbackResult, EventField,
-};
+use core_graphics::event::{CGEvent, CGEventTapOptions, CGEventType, CallbackResult, EventField};
+use screenwide_event_tap::Tap;
 use tauri::AppHandle;
 
 mod center;
@@ -15,12 +12,13 @@ mod control;
 mod control_keys;
 mod cursor;
 mod deliberate;
-mod hardware;
 mod key;
+pub(super) mod main_thread;
 mod mouse_click;
 mod multitouch;
 mod native_settings;
 mod own_window;
+mod recovery;
 mod session;
 pub(super) mod spaces;
 mod titlebar;
@@ -77,16 +75,12 @@ pub(super) fn start(app: AppHandle) -> Result<(), String> {
 }
 
 fn run(app: AppHandle) {
+  main_thread::limit_this_thread();
   let state = session::shared_state();
-  let event_app = app.clone();
-  let event_state = state.clone();
-  let poll_app = app;
-  let poll_state = state;
-  let result = CGEventTap::with_enabled(
-    CGEventTapLocation::HID,
-    CGEventTapPlacement::HeadInsertEventTap,
-    CGEventTapOptions::Default,
-    vec![
+  let tap = Tap {
+    name: "glide",
+    options: CGEventTapOptions::Default,
+    events: vec![
       CGEventType::MouseMoved,
       CGEventType::LeftMouseDragged,
       CGEventType::OtherMouseDragged,
@@ -99,19 +93,20 @@ fn run(app: AppHandle) {
       CGEventType::OtherMouseDown,
       CGEventType::OtherMouseUp,
     ],
-    move |_, event_type, event| handle_event(&event_app, &event_state, event_type, event),
-    || loop {
-      unsafe {
-        CFRunLoop::run_in_mode(kCFRunLoopDefaultMode, POLL_INTERVAL, false);
-      }
+  };
+  let ran = tap.run(
+    |event_type, event| handle_event(&app, &state, event_type, event),
+    || recovery::start_clean(&app, &state),
+    |running| loop {
+      running.pump(POLL_INTERVAL);
       native_settings::reconcile();
-      settle_detector(&poll_app);
-      session::monitor_input::poll(&poll_app, &poll_state);
-      spaces::poll(&poll_app, &poll_state);
-      session::mouse_preview::poll(&poll_app, &poll_state);
+      settle_detector(&app);
+      session::monitor_input::poll(&app, &state);
+      spaces::poll(&app, &state);
+      session::mouse_preview::poll(&app, &state);
     },
   );
-  if result.is_err() {
+  if ran.is_none() {
     eprintln!("Could not start Glide input monitoring; Accessibility access is required");
   }
 }

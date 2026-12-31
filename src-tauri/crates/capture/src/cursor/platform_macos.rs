@@ -8,6 +8,7 @@ mod own_window;
 mod picture;
 use events::current_event;
 use events::is_motion;
+use events::number;
 use events::raw_event;
 pub(super) use own_window::on_own_window;
 
@@ -21,13 +22,10 @@ use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use core_foundation::runloop::{kCFRunLoopDefaultMode, CFRunLoop};
-use core_graphics::event::{
-  CGEvent, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement, CGEventType,
-  CallbackResult, EventField,
-};
+use core_graphics::event::{CGEvent, CGEventTapOptions, CGEventType, CallbackResult, EventField};
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
 use objc2_app_kit::NSCursor;
+use screenwide_event_tap::{button_is_down, Held, Tap};
 
 use super::front_app::FrontApp;
 use super::CursorPicture;
@@ -182,11 +180,11 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
   let catalog = CursorCatalog::new();
   let ready = RefCell::new(Some(ready));
   let last_motion = Cell::new(None::<Instant>);
-  let result = CGEventTap::with_enabled(
-    CGEventTapLocation::HID,
-    CGEventTapPlacement::HeadInsertEventTap,
-    CGEventTapOptions::ListenOnly,
-    vec![
+  let held = Held::default();
+  let tap = Tap {
+    name: "cursor-recorder",
+    options: CGEventTapOptions::ListenOnly,
+    events: vec![
       CGEventType::MouseMoved,
       CGEventType::LeftMouseDragged,
       CGEventType::RightMouseDragged,
@@ -198,7 +196,9 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
       CGEventType::OtherMouseDown,
       CGEventType::OtherMouseUp,
     ],
-    |_, event_type, event| {
+  };
+  let ran = tap.run(
+    |event_type, event| {
       let at = Instant::now();
       if is_motion(event_type)
         && last_motion
@@ -210,10 +210,28 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
       if is_motion(event_type) {
         last_motion.set(Some(at));
       }
-      sink(raw_event(&catalog, event_type, event, at));
+      let event = raw_event(&catalog, event_type, event, at);
+      if let RawCursorEventKind::Button { button, state, .. } = event.kind {
+        held.note(button, state == ButtonState::Down);
+      }
+      sink(event);
       CallbackResult::Keep
     },
+    // A button let go while the tap was off would stay pressed in the
+    // recording.
     || {
+      for button in held.take_released(|button| button_is_down(number(button))) {
+        let release = RawCursorEventKind::Button {
+          button,
+          click_count: 1,
+          state: ButtonState::Up,
+        };
+        if let Some(event) = current_event(&catalog, release) {
+          sink(event);
+        }
+      }
+    },
+    |running| {
       if let Some(ready) = ready.borrow_mut().take() {
         let _ = ready.send(Ok(()));
       }
@@ -231,11 +249,7 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
             wrote_initial = current_event(&catalog, RawCursorEventKind::Snapshot)
               .is_some_and(|event| sink(event));
           }
-          // SAFETY: Core Foundation owns this process-global constant for the
-          // lifetime of the process.
-          unsafe {
-            CFRunLoop::run_in_mode(kCFRunLoopDefaultMode, RUN_LOOP_POLL, false);
-          }
+          running.pump(RUN_LOOP_POLL);
           if wrote_initial {
             if let Some(event) = current_event(&catalog, RawCursorEventKind::Appearance) {
               sink(event);
@@ -250,7 +264,7 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
       }
     },
   );
-  if result.is_err() {
+  if ran.is_none() {
     if let Some(ready) = ready.borrow_mut().take() {
       let _ = ready.send(Err(
         "Could not listen for cursor events; Accessibility access is required".to_owned(),

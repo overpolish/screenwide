@@ -5751,6 +5751,7 @@ dependencies = [
  "screenwide-credits",
  "screenwide-cursor-effects",
  "screenwide-dictation",
+ "screenwide-event-tap",
  "screenwide-export",
  "screenwide-gpu",
  "screenwide-i18n",
@@ -5892,6 +5893,7 @@ dependencies = [
  "screenwide-activity",
  "screenwide-annotations",
  "screenwide-cursor-effects",
+ "screenwide-event-tap",
  "screenwide-gpu",
  "screenwide-h264",
  "screenwide-keyboard-hook",
@@ -5972,6 +5974,14 @@ dependencies = [
  "screenwide-speech",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "screenwide-event-tap"
+version = "26.12.0"
+dependencies = [
+ "core-foundation 0.10.1",
+ "core-graphics 0.25.0",
 ]
 
 [[package]]
@@ -6339,6 +6349,7 @@ version = "26.12.0"
 dependencies = [
  "core-foundation 0.10.1",
  "core-graphics 0.25.0",
+ "screenwide-event-tap",
  "screenwide-keyboard-hook",
  "windows 0.62.2",
 ]

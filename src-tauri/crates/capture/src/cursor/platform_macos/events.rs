@@ -26,6 +26,16 @@ pub(super) fn button(
   Some((button, state))
 }
 
+/// The button's number, as the system counts them.
+pub(super) fn number(button: CursorButton) -> u32 {
+  match button {
+    CursorButton::Left => 0,
+    CursorButton::Right => 1,
+    CursorButton::Middle => 2,
+    CursorButton::Other(other) => u32::from(other),
+  }
+}
+
 pub(super) fn raw_event(
   catalog: &CursorCatalog,
   event_type: CGEventType,

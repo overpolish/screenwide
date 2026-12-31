@@ -122,9 +122,9 @@ pub(super) fn reconcile() -> Vec<i64> {
         return true;
       }
       let hardware = if *code >= MOUSE_STATE_BASE {
-        super::hardware::button_down((*code - MOUSE_STATE_BASE) as u32)
+        screenwide_event_tap::button_is_down((*code - MOUSE_STATE_BASE) as u32)
       } else {
-        super::hardware::key_down(*code as u16)
+        screenwide_event_tap::key_is_down(*code as u16)
       };
       if hardware {
         observed.up_samples = 0;
@@ -146,6 +146,13 @@ pub(super) fn reconcile() -> Vec<i64> {
     crate::glide::core::trace::input("mac-release", format!("recovered code={code}"));
   }
   recovered
+}
+
+/// Counts every control as up until it is next seen going down.
+pub(super) fn forget_held() {
+  if let Ok(mut keys) = PRESSED.lock() {
+    keys.clear();
+  }
 }
 
 pub(super) fn is_down(key: NativeControl) -> bool {

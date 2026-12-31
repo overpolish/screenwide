@@ -66,16 +66,9 @@ pub(crate) fn present_locked(app: &AppHandle, session_id: u64, x: f64, y: f64) {
 /// it without blocking hover: the lock is a message, not a target.
 #[cfg(target_os = "macos")]
 fn present(app: &AppHandle, session_id: u64, x: f64, y: f64) -> Result<(), String> {
-  let (result_tx, result_rx) = std::sync::mpsc::sync_channel(1);
   let main_app = app.clone();
-  app
-    .run_on_main_thread(move || {
-      let _ = result_tx.send(present_on_main(&main_app, session_id, x, y));
-    })
-    .map_err(|error| error.to_string())?;
-  result_rx
-    .recv()
-    .map_err(|_| "The Glide preview main-thread operation was interrupted".to_owned())?
+  super::platform::main_thread::read(app, move || present_on_main(&main_app, session_id, x, y))
+    .unwrap_or_else(|| Err("The main thread was too busy to show the Glide preview".to_owned()))
 }
 
 #[cfg(target_os = "macos")]

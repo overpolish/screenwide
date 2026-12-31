@@ -44,6 +44,7 @@ screenwide-compositor = { path = "crates/compositor" }
 screenwide-credits = { path = "crates/credits" }
 screenwide-cursor-effects = { path = "crates/cursor_effects" }
 screenwide-dictation = { path = "crates/dictation" }
+screenwide-event-tap = { path = "crates/event_tap" }
 screenwide-export = { path = "crates/export" }
 screenwide-gpu = { path = "crates/gpu" }
 screenwide-h264 = { path = "crates/h264" }
@@ -349,6 +350,7 @@ objc2-app-kit.workspace = true
 objc2-foundation.workspace = true
 objc2-quartz-core.workspace = true
 plist = "1"
+screenwide-event-tap.workspace = true
 
 [dev-dependencies]
 screenwide-annotations = { workspace = true, features = ["test-support"] }

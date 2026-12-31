@@ -115,6 +115,13 @@ pub(crate) fn key_up(key: u32) -> bool {
   typing().letters.remove(&key)
 }
 
+/// Drops the typing letters `is_down` no longer finds held, whose releases
+/// the platform missed.
+#[cfg(target_os = "macos")]
+pub(crate) fn keep_typing(is_down: impl Fn(u32) -> bool) {
+  typing().letters.retain(|key| is_down(*key));
+}
+
 /// Whether `key` is down as typing, which the platform's other input paths
 /// leave alone.
 pub(crate) fn is_typing(key: u32) -> bool {

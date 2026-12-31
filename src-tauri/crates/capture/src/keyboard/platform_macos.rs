@@ -11,11 +11,10 @@ use std::time::{Duration, Instant};
 mod caret;
 mod classifier;
 
-use core_foundation::runloop::{kCFRunLoopDefaultMode, CFRunLoop};
 use core_graphics::event::{
-  CGEvent, CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
-  CGEventType, CallbackResult, EventField,
+  CGEvent, CGEventFlags, CGEventTapOptions, CGEventType, CallbackResult, EventField,
 };
+use screenwide_event_tap::{key_is_down, Held, Tap};
 
 use super::{EventSink, FocusContext, RawKeyboardEvent, RawKeyboardEventKind};
 
@@ -41,16 +40,18 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
   let (events, pending) = mpsc::sync_channel::<PendingKeyDown>(EVENT_QUEUE_CAPACITY);
   let cached_focus = Rc::new(Cell::new(FocusContext::Unknown));
   let event_focus = Rc::clone(&cached_focus);
-  let result = CGEventTap::with_enabled(
-    CGEventTapLocation::HID,
-    CGEventTapPlacement::HeadInsertEventTap,
-    CGEventTapOptions::ListenOnly,
-    vec![
+  let interrupted = Cell::new(false);
+  let tap = Tap {
+    name: "keyboard-recorder",
+    options: CGEventTapOptions::ListenOnly,
+    events: vec![
       CGEventType::KeyDown,
       CGEventType::KeyUp,
       CGEventType::FlagsChanged,
     ],
-    move |_, event_type, event: &CGEvent| {
+  };
+  let ran = tap.run(
+    move |event_type, event: &CGEvent| {
       let key_code = event
         .get_integer_value_field(EventField::KEYBOARD_EVENT_KEYCODE)
         .clamp(0, i64::from(u16::MAX)) as u16;
@@ -68,17 +69,16 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
       });
       CallbackResult::Keep
     },
-    || {
+    || interrupted.set(true),
+    |running| {
       if let Some(ready) = ready.borrow_mut().take() {
         let _ = ready.send(Ok(()));
       }
+      let held = Held::default();
       let mut caret_read: Option<(Instant, Option<super::CaretRect>)> = None;
       while !stop.load(Ordering::Acquire) {
         cached_focus.set(classifier::focus_context());
-        // SAFETY: Core Foundation owns this process-global constant.
-        unsafe {
-          CFRunLoop::run_in_mode(kCFRunLoopDefaultMode, RUN_LOOP_POLL, false);
-        }
+        running.pump(RUN_LOOP_POLL);
         while let Ok(event) = pending.try_recv() {
           let focus = FocusContext::conservative(event.focus, classifier::focus_context());
           let Some(event_kind) =
@@ -86,6 +86,14 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
           else {
             continue;
           };
+          held.note(
+            event.key_code,
+            match event_kind {
+              RawKeyboardEventKind::KeyDown { .. } => true,
+              RawKeyboardEventKind::KeyUp => false,
+              RawKeyboardEventKind::FlagsChanged { is_down, .. } => is_down,
+            },
+          );
           let types = focus == FocusContext::Text
             && matches!(
               event_kind,
@@ -111,10 +119,24 @@ fn run(stop: &AtomicBool, sink: &EventSink, ready: mpsc::Sender<Result<(), Strin
             modifiers: classifier::modifiers(event.flags),
           });
         }
+        // A key let go while the tap was off would stay held in the
+        // recording, and its next press would be taken for a repeat.
+        if interrupted.take() {
+          for key_code in held.take_released(key_is_down) {
+            sink(RawKeyboardEvent {
+              at: Instant::now(),
+              caret: None,
+              focus: cached_focus.get(),
+              kind: RawKeyboardEventKind::KeyUp,
+              key_code,
+              modifiers: Vec::new(),
+            });
+          }
+        }
       }
     },
   );
-  if result.is_err() {
+  if ran.is_none() {
     if let Some(ready) = ready.borrow_mut().take() {
       let _ = ready.send(Err(
         "Could not listen for keyboard events; Accessibility access is required".to_owned(),

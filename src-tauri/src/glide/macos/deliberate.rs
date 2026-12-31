@@ -132,6 +132,12 @@ pub(super) fn begin_mouse(app: &AppHandle, pointer: CGPoint) -> bool {
   })
 }
 
+/// Forgets the letters that were typing and came up unseen. Typing is never
+/// held back from the system, so the hardware's word on it is good.
+pub(super) fn forget_missed_releases() {
+  guard::keep_typing(|key| u16::try_from(key).is_ok_and(screenwide_event_tap::key_is_down));
+}
+
 pub(super) fn reset_mouse_start() {
   guard::reset_mouse_start();
 }

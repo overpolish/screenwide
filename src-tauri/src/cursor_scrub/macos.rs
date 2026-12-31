@@ -8,17 +8,16 @@ use std::time::Duration;
 
 use core_foundation::base::{CFTypeRef, TCFType};
 use core_foundation::boolean::CFBoolean;
-use core_foundation::runloop::{kCFRunLoopDefaultMode, CFRunLoop};
 use core_foundation::string::{CFString, CFStringRef};
 use core_graphics::{
   display::CGDisplay,
   event::{
-    CGEvent, CGEventFlags, CGEventTap, CGEventTapLocation, CGEventTapOptions, CGEventTapPlacement,
-    CGEventType, CallbackResult, EventField, KeyCode,
+    CGEvent, CGEventFlags, CGEventTapOptions, CGEventType, CallbackResult, EventField, KeyCode,
   },
   event_source::{CGEventSource, CGEventSourceStateID},
   geometry::CGPoint,
 };
+use screenwide_event_tap::{button_is_down, Tap};
 use tauri::ipc::Channel;
 
 use super::CursorScrubEvent;
@@ -188,17 +187,18 @@ fn run_input_monitor(
   anchor: (f64, f64),
 ) {
   let ready = std::cell::RefCell::new(Some(ready));
-  let result = CGEventTap::with_enabled(
-    CGEventTapLocation::HID,
-    CGEventTapPlacement::HeadInsertEventTap,
-    CGEventTapOptions::Default,
-    vec![
+  let tap = Tap {
+    name: "cursor-scrub",
+    options: CGEventTapOptions::Default,
+    events: vec![
       CGEventType::MouseMoved,
       CGEventType::LeftMouseDragged,
       CGEventType::LeftMouseUp,
       CGEventType::KeyDown,
     ],
-    |_, event_type, event| {
+  };
+  let ran = tap.run(
+    |event_type, event| {
       if matches!(
         event_type,
         CGEventType::MouseMoved | CGEventType::LeftMouseDragged | CGEventType::LeftMouseUp
@@ -236,19 +236,23 @@ fn run_input_monitor(
       }
       CallbackResult::Keep
     },
+    // The release that ends the drag may be what was missed, and nothing
+    // else would let go of the pinned, hidden pointer.
     || {
+      if !button_is_down(0) {
+        let _ = channel.send(CursorScrubEvent::End);
+      }
+    },
+    |running| {
       if let Some(ready) = ready.borrow_mut().take() {
         let _ = ready.send(Ok(()));
       }
       while !stop.load(Ordering::Acquire) {
-        // SAFETY: Core Foundation owns this process-global constant.
-        unsafe {
-          CFRunLoop::run_in_mode(kCFRunLoopDefaultMode, RUN_LOOP_POLL, false);
-        }
+        running.pump(RUN_LOOP_POLL);
       }
     },
   );
-  if result.is_err() {
+  if ran.is_none() {
     if let Some(ready) = ready.borrow_mut().take() {
       let _ = ready.send(Err(
         "Could not listen for native cursor scrub events; Accessibility access is required"

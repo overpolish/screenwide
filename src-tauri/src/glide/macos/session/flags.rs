@@ -52,3 +52,15 @@ pub fn is_suppressing_momentum(state: &SharedState) -> bool {
     .map(|state| state.suppress_momentum)
     .unwrap_or(false)
 }
+
+/// Drops every latch above, and the first half of a double tap: each waits
+/// for an event that may have been missed.
+pub fn forget_latches(state: &SharedState) {
+  if let Ok(mut state) = state.lock() {
+    state.suppress_momentum = false;
+    state.suppress_gesture = false;
+    state.suppress_mouse = false;
+    state.swallow_mouse_up = false;
+    state.tap_candidate = None;
+  }
+}

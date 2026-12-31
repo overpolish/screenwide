@@ -87,16 +87,11 @@ pub(crate) fn suspend_for_capture(app: &AppHandle) {
 
 #[cfg(target_os = "macos")]
 fn begin_logical(app: &AppHandle, session_id: u64, x: f64, y: f64) -> Result<(), String> {
-  let (result_tx, result_rx) = std::sync::mpsc::sync_channel(1);
   let main_app = app.clone();
-  app
-    .run_on_main_thread(move || {
-      let _ = result_tx.send(begin_logical_on_main(&main_app, session_id, x, y));
-    })
-    .map_err(|error| error.to_string())?;
-  result_rx
-    .recv()
-    .map_err(|_| "The Glide preview main-thread operation was interrupted".to_owned())?
+  platform::main_thread::read(app, move || {
+    begin_logical_on_main(&main_app, session_id, x, y)
+  })
+  .unwrap_or_else(|| Err("The main thread was too busy to show the Glide preview".to_owned()))
 }
 
 #[cfg(target_os = "macos")]
