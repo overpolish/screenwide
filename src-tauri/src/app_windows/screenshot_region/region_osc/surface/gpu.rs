@@ -3,13 +3,20 @@
 
 use super::*;
 
+static SHARED: screenwide_gpu::DeviceCache<Gpu> = screenwide_gpu::DeviceCache::new();
+
 impl Gpu {
-  pub(crate) fn new() -> Result<Arc<Self>, String> {
-    Self::on(&screenwide_gpu::shared(screenwide_gpu::Workload::Light)?).map(Arc::new)
+  /// The one pipeline every overlay and preview draws with, made with the
+  /// first.
+  pub(crate) fn shared() -> Result<Arc<Self>, String> {
+    SHARED.get_or_try_init(
+      &screenwide_gpu::shared(screenwide_gpu::Workload::Light)?,
+      Self::on,
+    )
   }
 
   /// The pipeline and its resources on `shared`.
-  pub(crate) fn on(shared: &Arc<screenwide_gpu::Gpu>) -> Result<Self, String> {
+  fn on(shared: &Arc<screenwide_gpu::Gpu>) -> Result<Self, String> {
     let device = &shared.device;
     let shader = shader(device);
     let layout = shader.bind_group_layout(0).clone();

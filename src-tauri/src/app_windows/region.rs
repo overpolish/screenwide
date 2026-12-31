@@ -108,15 +108,6 @@ pub fn is_region_selector_visible(app: &AppHandle) -> bool {
     .is_some_and(|region| region.is_visible().unwrap_or(false))
 }
 
-/// Whether the region overlay is wanted though it may be hidden: during a
-/// recording, which may be of a region, a screenshot session or a window
-/// being picked. Otherwise a hidden overlay is let go (`on_demand`).
-pub(crate) fn region_selector_needed(app: &AppHandle) -> bool {
-  !crate::recording::is_idle(app)
-    || is_screenshot_region_session()
-    || crate::recording_sources::window_pick::is_picking()
-}
-
 #[tauri::command]
 pub fn show_region_selector(
   app: AppHandle,
@@ -181,6 +172,9 @@ pub fn show_region_selector(
   // the keyboard, so the editor stays usable everywhere the controls do not
   // cover it.
   raise_recording_controls(&app)?;
+  if is_screenshot_region_session() {
+    crate::capture_timing::shown(WindowLabel::RegionSelector);
+  }
   #[cfg(target_os = "macos")]
   tauri::async_runtime::spawn_blocking(move || {
     // AppKit completes showing a previously hidden panel asynchronously and

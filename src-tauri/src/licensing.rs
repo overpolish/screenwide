@@ -169,6 +169,7 @@ fn emit_changed(app: &AppHandle) {
   // Glide's window is kept only while Glide may be used.
   #[cfg(any(target_os = "macos", target_os = "windows"))]
   crate::glide::window::reconcile(app);
+  crate::kept_ready::reconcile_capture_tools(app);
 }
 
 /// Writes the state off the calling thread, which may be one that answers a

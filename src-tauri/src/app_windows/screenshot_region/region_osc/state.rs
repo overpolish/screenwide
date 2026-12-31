@@ -14,13 +14,13 @@ mod ruler_updates;
 mod scene;
 pub(crate) use attachment::{
   capture_keyboard, ensure_attached, ensure_ruler_attached, ensure_text_recognition_attached,
-  focus_ruler_input, input_hwnd, on_owning_thread, release_hidden, release_keyboard,
-  set_capture_affinity, with_context,
+  focus_ruler_input, input_hwnd, on_owning_thread, prepare, release_destroyed, release_hidden,
+  release_keyboard, set_capture_affinity, with_context,
 };
 use attachment::{context_arc, with_surfaces};
 pub(crate) use content::{
-  reset_text_recognition_input, set_backdrops, set_ocr, set_snapshot, set_snapshot_composited,
-  set_snapshot_presented,
+  forget_snapshots, reset_text_recognition_input, set_backdrops, set_ocr, set_snapshot,
+  set_snapshot_composited, set_snapshot_presented,
 };
 use controls::set_exclusion_rect;
 pub(crate) use controls::{

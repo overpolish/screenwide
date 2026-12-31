@@ -123,7 +123,7 @@ fn draw(gpu: &Gpu, kind: u32, constants: &RenderConstants) -> [u8; 4] {
 
 #[test]
 fn the_osc_shader_blends_straight_colour_over_the_target() {
-  let gpu = Gpu::new().expect("the region OSC pipeline builds on the shared device");
+  let gpu = Gpu::shared().expect("the region OSC pipeline builds on the shared device");
   let errors = gpu
     .device()
     .device
@@ -142,7 +142,7 @@ fn the_osc_shader_blends_straight_colour_over_the_target() {
 
 #[test]
 fn a_table_text_recognition_found_is_washed_in_its_own_colour() {
-  let gpu = Gpu::new().expect("the region OSC pipeline builds on the shared device");
+  let gpu = Gpu::shared().expect("the region OSC pipeline builds on the shared device");
   let errors = gpu
     .device()
     .device

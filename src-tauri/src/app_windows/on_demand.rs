@@ -5,12 +5,13 @@
 //! and their tool panels, Projects, Settings, the region overlay, the Ruler's
 //! and Text Recognition's overlay hosts, the shared menu window and Glide.
 //! Each is built from its `tauri.conf.json` entry and destroyed when it
-//! closes, so a Screenwide with nothing open holds only the island, which
-//! must appear the moment a shortcut asks, and Glide while it is on and
-//! licensed (`crate::glide::window`). The overlays and the menu window are
-//! never closed by what uses them, and the screenshot editor is built while
-//! an area is drawn for it, so they go once they have stayed hidden for a
-//! while, except on mains power (`release`).
+//! closes, so a Screenwide with nothing open holds only what must appear the
+//! moment a shortcut or gesture asks: the island, the overlays of the capture
+//! tools that may be used (`crate::kept_ready`), and Glide while it is on and
+//! licensed (`crate::glide::window`). The menu window is never closed by what
+//! uses it, and the screenshot editor is built while an area is drawn for it,
+//! so they go once they have stayed hidden for a while, except on mains power
+//! (`release`).
 //!
 //! A new window is shown only once its page says it has rendered
 //! (`window_ready`), so it never appears empty; what asked for it waits until

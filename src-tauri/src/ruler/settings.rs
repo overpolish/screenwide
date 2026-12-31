@@ -130,6 +130,7 @@ pub fn set_ruler_settings(
   if !settings.enabled {
     super::dismiss(&app);
   }
+  crate::kept_ready::reconcile_capture_tools(&app);
   crate::tray::refresh(&app);
   let _ = app.emit("ruler-settings://changed", &settings);
   Ok(settings)

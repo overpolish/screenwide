@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 overpolish
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Letting go of the on-demand windows nobody closes. The overlays and the
-//! shared menu window are put away by what used them, never closed, and the
-//! screenshot editor may be built for a screenshot that never comes, so each
-//! is destroyed once it has stayed hidden, with nothing needing it, for
-//! [`GRACE`]. The grace keeps a quick hide and show, such as a mode change or
-//! a second menu, from paying for a new window each time. On mains power
+//! Letting go of the on-demand windows nobody closes. The shared menu window
+//! is put away by what used it, never closed, and the screenshot editor may
+//! be built for a screenshot that never comes, so each is destroyed once it
+//! has stayed hidden, with nothing needing it, for [`GRACE`]. The grace keeps
+//! a quick hide and show, such as a second menu, from paying for a new window
+//! each time. The capture tools' overlays are never let go this way
+//! (`crate::kept_ready`). On mains power
 //! nothing is let go ([`keep_unused`]): building a window again costs
 //! seconds on a laptop saving power, and power is not short.
 //!

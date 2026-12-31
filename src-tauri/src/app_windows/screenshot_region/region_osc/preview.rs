@@ -7,8 +7,6 @@
 //! owner and its state set here directly instead of through an overlay
 //! session.
 
-use std::sync::Arc;
-
 use screenwide_gpu::surface::Frame;
 use screenwide_imaging::CapturedImage;
 use screenwide_osc::geometry::Rect;
@@ -23,16 +21,6 @@ use crate::text_recognition::visual::RenderPacket;
 /// The display a preview's picture is, in the tool's document. It is the
 /// only one, and the surface draws a display's live chrome only for its own.
 pub(crate) const PREVIEW_DISPLAY_ID: u32 = 1;
-
-/// The pipeline every preview shares, made with the first.
-static GPU: screenwide_gpu::DeviceCache<Gpu> = screenwide_gpu::DeviceCache::new();
-
-fn gpu() -> Result<Arc<Gpu>, String> {
-  GPU.get_or_try_init(
-    &screenwide_gpu::shared(screenwide_gpu::Workload::Light)?,
-    Gpu::on,
-  )
-}
 
 struct Drawable(screenwide_gpu::surface::Surface);
 
@@ -85,7 +73,7 @@ impl PreviewSurface {
   }
 
   fn on(drawable: Box<dyn RegionDrawable>, size: (u32, u32), scale: f64) -> Result<Self, String> {
-    let mut surface = Surface::preview(gpu()?, drawable, size, scale);
+    let mut surface = Surface::preview(Gpu::shared()?, drawable, size, scale);
     surface.display_id = PREVIEW_DISPLAY_ID;
     surface.visible = true;
     surface.show_handles = false;

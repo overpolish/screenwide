@@ -64,11 +64,6 @@ fn pick() -> std::sync::MutexGuard<'static, Option<Pick>> {
   PICK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Whether a window is being picked, on the region overlay.
-pub(crate) fn is_picking() -> bool {
-  pick().is_some()
-}
-
 /// Moves the pick to the window under the pointer when the pointer has
 /// moved, and says so when that changes which window it is.
 fn follow_pointer(pick: &mut Pick) -> Option<Option<WindowPickHover>> {

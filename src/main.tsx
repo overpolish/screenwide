@@ -36,6 +36,15 @@ if (!import.meta.env.DEV)
     event.preventDefault();
   });
 
+// React's development build measures every render for the browser's
+// performance panel and never clears the entries: a window open for days, as
+// the island is, holds over a gigabyte of them. A recording in the panel keeps
+// its own copy.
+if (import.meta.env.DEV)
+  setInterval(() => {
+    performance.clearMeasures();
+  }, 60_000);
+
 stampPlatform(hostPlatform);
 
 // The language loads before the window's code, so even text a module reads

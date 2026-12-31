@@ -20,6 +20,19 @@ pub(crate) fn set_snapshot(
   .unwrap_or(false)
 }
 
+/// Lets every display's frozen desktop go once a session has ended: the
+/// overlay is kept for the next, and each is a full picture of its display.
+pub(crate) fn forget_snapshots(window: &WebviewWindow) {
+  let _ = with_surfaces(window, |set| {
+    for surface in set.all_mut() {
+      surface.forget_snapshot();
+    }
+  });
+  // Freed only when the device is next told to, which with the overlay
+  // hidden nothing else would do.
+  std::thread::spawn(screenwide_gpu::release_unused);
+}
+
 /// Every surface keeps the share of the highlights that lands on it.
 pub(crate) fn set_ocr(window: &WebviewWindow, phase: u32, rects: &[OcrRectPacket]) -> bool {
   if phase > 3 {

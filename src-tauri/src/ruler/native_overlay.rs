@@ -87,6 +87,7 @@ pub(super) fn present(window: &tauri::WebviewWindow) -> Result<(), String> {
       let _ = native_region::claim_pointer_surface(&window);
       let _ = native_region::refresh_ruler_pointer(&window);
       let _ = native_region::focus_ruler_input(&window);
+      crate::capture_timing::shown(crate::app_windows::WindowLabel::Ruler);
     })
     .map_err(|error| error.to_string())
 }
@@ -154,6 +155,7 @@ fn close_windows(windows: Vec<tauri::WebviewWindow>) {
     let _ = native_region::set_snapshot_presented(&window, false);
     let _ = native_region::clear_region(&window);
     let _ = native_region::set_desktop_presented(&window, false);
+    native_region::forget_snapshots(&window);
     crate::capture_overlays::put_host_away(&window);
   }
 }

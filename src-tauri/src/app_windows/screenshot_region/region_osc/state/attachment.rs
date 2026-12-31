@@ -16,10 +16,26 @@ pub(super) fn slot(hwnd: WindowId) -> Option<ContextSlot> {
   ))
 }
 
+/// Builds what every overlay draws with, so the first one does not wait for
+/// the graphics driver to.
+pub(crate) fn prepare() -> Result<(), String> {
+  Gpu::shared().map(drop)
+}
+
 /// Lets go of every overlay whose window is hidden. Its surfaces, windows and
 /// session go with it, and the next session on that window makes them again;
-/// until then it would keep the device open for a window nobody sees.
+/// until then it would hold the device open where it is.
 pub(crate) fn release_hidden() {
+  release(|window| !window.is_visible().unwrap_or(false));
+}
+
+/// Lets go of the overlay of the window labelled `label`, which has been
+/// destroyed.
+pub(crate) fn release_destroyed(label: &str) {
+  release(|window| window.label() == label);
+}
+
+fn release(goes: impl Fn(&WebviewWindow) -> bool) {
   let hidden: Vec<ContextSlot> = {
     let Ok(mut map) = contexts().lock() else {
       return;
@@ -27,8 +43,10 @@ pub(crate) fn release_hidden() {
     let keys: Vec<isize> = map
       .iter()
       .filter(|(_, slot)| match slot.get() {
-        Some(Ok(context)) => !context.runtime.window.is_visible().unwrap_or(false),
-        _ => true,
+        Some(Ok(context)) => goes(&context.runtime.window),
+        // Tried again when next wanted. One not set is being made now.
+        Some(Err(_)) => true,
+        None => false,
       })
       .map(|(key, _)| *key)
       .collect();
@@ -80,7 +98,7 @@ pub(super) fn create(
         window.label()
       )
     })?;
-  let gpu = Gpu::new().inspect_err(|error| {
+  let gpu = Gpu::shared().inspect_err(|error| {
     eprintln!("The Windows region OSC surface could not be created: {error}");
   })?;
   let root = Surface::root(Arc::clone(&gpu), hwnd, overlay).inspect_err(|error| {

@@ -35,7 +35,9 @@ mod textures;
 
 pub use adapters::Workload;
 pub use layouts::bind_group_layout;
-pub use lifetime::{keep_open, on_idle, open_soon, shared, shared_for_readback, DeviceCache};
+pub use lifetime::{
+  keep_open, on_idle, on_move, open_soon, shared, shared_for_readback, DeviceCache,
+};
 pub use precompiled::{
   compiling_wgsl, PrecompiledEntryPoint, PrecompiledShader, RenderStages, Shader,
 };
@@ -53,6 +55,9 @@ pub struct Gpu {
   generation: u64,
   /// The Direct3D adapter the device is on, where it is known.
   adapter_id: Option<i64>,
+  /// The computer's integrated graphics processors, where the device is not on
+  /// one.
+  integrated_elsewhere: Vec<i64>,
   /// How many drawing surfaces on the device are alive.
   live_surfaces: Arc<AtomicUsize>,
 }
@@ -87,6 +92,7 @@ impl Gpu {
     if adapters.is_empty() {
       return Err("A graphics adapter is required".to_owned());
     }
+    let integrated = adapters::integrated(&adapters);
     let mut failures = Vec::new();
     for adapter in adapters {
       let adapter_id = adapters::adapter_id(&adapter);
@@ -106,10 +112,19 @@ impl Gpu {
             queue,
             generation,
             adapter_id,
+            integrated_elsewhere: match info.device_type {
+              wgpu::DeviceType::IntegratedGpu => Vec::new(),
+              _ => integrated,
+            },
             live_surfaces: Arc::default(),
           }));
         }
-        Err(error) => failures.push(format!("{}: {error}", info.name)),
+        Err(error) => {
+          if let Some(adapter) = adapter_id {
+            adapters::note_refused(adapter);
+          }
+          failures.push(format!("{}: {error}", info.name));
+        }
       }
     }
     Err(format!(

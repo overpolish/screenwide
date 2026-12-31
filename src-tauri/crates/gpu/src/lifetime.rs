@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! When the shared devices are open. Each [`Workload`] has one, which opens
-//! on first use and closes once nothing has used it for [`IDLE_RELEASE`] and
+//! on first use and closes once nothing has used it for a minute and
 //! nothing holds it: the driver keeps memory for a device's whole life, such
 //! as the pools video decoding leaves behind, and only closing the device
 //! gives it back. On integrated graphics that memory is the computer's RAM,
@@ -14,23 +14,22 @@
 //! open under it. Caches of what is made on a device live in a
 //! [`DeviceCache`], which lets go of its hold when the device would close
 //! and is filled again on the next use. A device kept open ([`keep_open`]),
-//! as the editor's is on mains power, keeps its caches filled however long
-//! it is idle.
+//! as the light one always is and the editor's is on mains power, keeps its
+//! caches filled however long it is idle, unless it is to move to another
+//! graphics processor (`moving`).
 
 mod cache;
+mod idle;
+mod moving;
 pub use cache::DeviceCache;
+pub use idle::on_idle;
+pub use moving::on_move;
 
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, Once, PoisonError, TryLockError};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::{Gpu, Workload};
-
-/// How long a device stays open after its last use, so closing and reopening
-/// something in quick succession does not reopen the device.
-const IDLE_RELEASE: Duration = Duration::from_secs(60);
-/// How often an idle device is looked at.
-const IDLE_CHECK: Duration = Duration::from_secs(15);
 
 #[cfg(target_os = "windows")]
 const SLOTS: usize = 2;
@@ -46,9 +45,11 @@ static OPENED: [Mutex<Opened>; SLOTS] = [const { Mutex::new(None) }; SLOTS];
 /// When each workload's device was last asked for, in milliseconds since
 /// [`epoch`].
 static LAST_USE: [AtomicU64; SLOTS] = [const { AtomicU64::new(0) }; SLOTS];
-/// Whether each workload's device stays open however long it is idle
-/// ([`keep_open`]).
-static KEPT: [AtomicBool; SLOTS] = [const { AtomicBool::new(false) }; SLOTS];
+/// Whether each of [`WORKLOADS`] keeps its device open however long it is idle
+/// ([`keep_open`]). By workload rather than by device, so that one letting go
+/// of a device both share does not let go for the other.
+static KEPT: [AtomicBool; WORKLOADS.len()] = [const { AtomicBool::new(false) }; WORKLOADS.len()];
+const WORKLOADS: [Workload; 2] = [Workload::Light, Workload::Heavy];
 static GENERATIONS: AtomicU64 = AtomicU64::new(0);
 static WATCH: Once = Once::new();
 
@@ -88,7 +89,7 @@ pub fn shared(workload: Workload) -> Result<Arc<Gpu>, String> {
   WATCH.call_once(|| {
     let _ = std::thread::Builder::new()
       .name("screenwide-gpu-idle".to_owned())
-      .spawn(watch_idle);
+      .spawn(idle::watch);
   });
   result
 }
@@ -151,13 +152,26 @@ pub fn open_soon(workload: Workload) {
 
 /// Keeps `workload`'s device open while it is idle, with everything its
 /// caches hold, or lets it close again once it has been idle for
-/// [`IDLE_RELEASE`], counted from now so nothing closes the moment it is let
+/// a minute, counted from now so nothing closes the moment it is let
 /// go. Opens nothing. Where both workloads share one device, keeping either
 /// keeps it.
 pub fn keep_open(workload: Workload, keep: bool) {
-  let index = slot(workload);
-  LAST_USE[index].store(now_ms(), Ordering::Relaxed);
-  KEPT[index].store(keep, Ordering::Relaxed);
+  LAST_USE[slot(workload)].store(now_ms(), Ordering::Relaxed);
+  for (each, kept) in WORKLOADS.iter().zip(&KEPT) {
+    if *each == workload {
+      kept.store(keep, Ordering::Relaxed);
+    }
+  }
+}
+
+/// Whether a workload with its device in one of the slots in `holders` keeps
+/// it open. The light one does not hold back a device it is to move off.
+fn is_kept(holders: &[usize], light_moves: bool) -> bool {
+  WORKLOADS.iter().zip(&KEPT).any(|(&workload, kept)| {
+    kept.load(Ordering::Relaxed)
+      && holders.contains(&slot(workload))
+      && !(light_moves && workload == Workload::Light)
+  })
 }
 
 /// Every open device, each once, without opening any.
@@ -171,30 +185,6 @@ pub(crate) fn open_devices() -> Vec<Arc<Gpu>> {
     }
   }
   devices
-}
-
-fn watch_idle() {
-  loop {
-    std::thread::sleep(IDLE_CHECK);
-    // Metal autoreleases some of what the device frees, and this thread
-    // lives as long as the app, so only a pool of its own ever empties.
-    #[cfg(target_os = "macos")]
-    objc2::rc::autoreleasepool(|_| close_unused());
-    #[cfg(not(target_os = "macos"))]
-    close_unused();
-  }
-}
-
-/// Asked to let go of what they hold on a workload's device once it has been
-/// idle, such as views kept for windows that are hidden; whatever they still
-/// hold keeps the device open until the next check.
-type IdleHook = (Workload, fn());
-static IDLE_HOOKS: Mutex<Vec<IdleHook>> = Mutex::new(Vec::new());
-
-/// Has `hook` called each time `workload`'s device has been idle for long
-/// enough to close, before it is closed.
-pub fn on_idle(workload: Workload, hook: fn()) {
-  lock(&IDLE_HOOKS).push((workload, hook));
 }
 
 /// Counts a drawing surface on a device for as long as it lives. Each is
@@ -216,59 +206,24 @@ impl Drop for LiveSurface {
   }
 }
 
-/// Closes each device that every workload on it has left idle, if nothing
-/// but this module and the caches holds it.
-fn close_unused() {
-  let now = now_ms();
-  for gpu in open_devices() {
-    let holders: Vec<usize> = (0..SLOTS).filter(|&index| holds(index, &gpu)).collect();
-    let idle = holders.iter().all(|&index| {
-      !KEPT[index].load(Ordering::Relaxed)
-        && now.saturating_sub(LAST_USE[index].load(Ordering::Relaxed))
-          >= IDLE_RELEASE.as_millis() as u64
-    });
-    if !idle {
-      continue;
-    }
-    let hooks = lock(&IDLE_HOOKS).clone();
-    for (workload, hook) in hooks {
-      if holders.contains(&slot(workload)) {
-        hook();
-      }
-    }
-    // A hook's surfaces may go a moment later, on the thread that owns them;
-    // the next check finds them gone.
-    if gpu.live_surfaces.load(Ordering::Acquire) > 0 {
-      continue;
-    }
-    // The caches let go first; whatever still uses what they made keeps it,
-    // and with it the device.
-    cache::lend_all(gpu.generation);
-    close(gpu, &holders);
-  }
-}
+#[cfg(all(test, not(target_os = "windows")))]
+mod tests {
+  use super::*;
 
-fn holds(index: usize, gpu: &Arc<Gpu>) -> bool {
-  matches!(lock(&OPENED[index]).as_ref(), Some(Ok(held)) if Arc::ptr_eq(held, gpu))
-}
-
-/// Takes `gpu` out of the slots in `holders` and closes it, if they and the
-/// caller are all that hold it.
-fn close(gpu: Arc<Gpu>, holders: &[usize]) {
-  // Locked together, so nothing takes a hold between the count and the take.
-  let mut opened: Vec<MutexGuard<'_, Opened>> =
-    holders.iter().map(|&index| lock(&OPENED[index])).collect();
-  let held_here = opened
-    .iter()
-    .filter(|slot| matches!(slot.as_ref(), Some(Ok(held)) if Arc::ptr_eq(held, &gpu)))
-    .count();
-  if held_here != holders.len() || Arc::strong_count(&gpu) != holders.len() + 1 {
-    return;
+  #[test]
+  fn letting_the_editor_go_leaves_a_shared_device_kept_for_light_work() {
+    let shared = [slot(Workload::Light)];
+    assert_eq!(slot(Workload::Heavy), shared[0]);
+    keep_open(Workload::Light, true);
+    keep_open(Workload::Heavy, true);
+    keep_open(Workload::Heavy, false);
+    assert!(is_kept(&shared, false));
+    // Work that stays put still holds back a device light work would leave.
+    assert!(!is_kept(&shared, true));
+    keep_open(Workload::Heavy, true);
+    assert!(is_kept(&shared, true));
+    keep_open(Workload::Heavy, false);
+    keep_open(Workload::Light, false);
+    assert!(!is_kept(&shared, false));
   }
-  for slot in &mut opened {
-    **slot = None;
-  }
-  drop(opened);
-  // Work still in flight finishes before the device goes.
-  let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
 }

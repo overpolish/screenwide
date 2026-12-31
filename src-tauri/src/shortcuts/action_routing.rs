@@ -138,6 +138,7 @@ pub(super) const fn requires_frontend_turn(action: ShortcutAction) -> bool {
 }
 
 pub(super) fn run_action(app: &AppHandle, action: ShortcutAction) {
+  crate::capture_timing::asked(app, action);
   if !feature_availability::action_enabled(action) {
     diagnostics::record(
       "action_blocked",

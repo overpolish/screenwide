@@ -104,15 +104,9 @@ fn set_up(app: &AppHandle, label: WindowLabel, window: &WebviewWindow) -> tauri:
       // Converted to a panel when first shown, and shown with its webview.
       #[cfg(target_os = "macos")]
       super::super::hide(window)?;
-      super::release::when_unused(app, label, super::super::region::region_selector_needed);
     }
     // A native overlay's host, built hidden and kept between its sessions.
-    WindowLabel::Ruler => {
-      super::release::when_unused(app, label, crate::ruler::is_active);
-    }
-    WindowLabel::TextRecognition => {
-      super::release::when_unused(app, label, crate::text_recognition::is_active);
-    }
+    WindowLabel::Ruler | WindowLabel::TextRecognition => {}
     _ => {
       #[cfg(not(target_os = "macos"))]
       if matches!(
@@ -154,6 +148,13 @@ fn set_up(app: &AppHandle, label: WindowLabel, window: &WebviewWindow) -> tauri:
         std::thread::spawn(screenwide_gpu::release_unused);
       }
       destroyed(&destroyed_app, label);
+      #[cfg(any(target_os = "macos", target_os = "windows"))]
+      if matches!(
+        label,
+        WindowLabel::RegionSelector | WindowLabel::Ruler | WindowLabel::TextRecognition
+      ) {
+        super::super::screenshot_region::region_osc::release_destroyed(label.as_str());
+      }
       // A page destroyed with its window cannot close its native pictures.
       #[cfg(any(target_os = "macos", target_os = "windows"))]
       if matches!(label, WindowLabel::Settings) {

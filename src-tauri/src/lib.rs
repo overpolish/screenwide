@@ -11,6 +11,7 @@ mod camera_preview;
 #[cfg(target_os = "windows")]
 mod capture_border_windows;
 mod capture_overlays;
+mod capture_timing;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod cursor_scrub;
 #[cfg(target_os = "windows")]
@@ -28,6 +29,7 @@ mod hidden_apps_windows;
 mod image_analysis;
 mod invoke_handler;
 mod keep_awake;
+mod kept_ready;
 mod launch_at_login;
 mod licensing;
 mod menu_freeze;
@@ -46,7 +48,6 @@ mod precompiled_shaders {
 }
 #[cfg(target_os = "windows")]
 mod raw_mouse;
-mod ready_on_mains;
 mod recording;
 mod recording_inputs;
 mod recording_sources;

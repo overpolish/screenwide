@@ -41,6 +41,11 @@ impl Surface {
     }
   }
 
+  /// Lets the frozen desktop go.
+  pub(crate) fn forget_snapshot(&mut self) {
+    self.snapshot = None;
+  }
+
   /// A display's frozen desktop behind window picking, with the mip levels
   /// its blur reads.
   pub(crate) fn upload_backdrop(&self, rgba: &[u8], width: u32, height: u32) -> Option<Texture> {

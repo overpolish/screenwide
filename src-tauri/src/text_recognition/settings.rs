@@ -164,6 +164,7 @@ pub fn set_ocr_settings(app: AppHandle, settings: OcrSettings) -> Result<OcrSett
   } else {
     super::dismiss(&app);
   }
+  crate::kept_ready::reconcile_capture_tools(&app);
   crate::tray::refresh(&app);
   let _ = app.emit("ocr-settings://changed", &settings);
   Ok(settings)
