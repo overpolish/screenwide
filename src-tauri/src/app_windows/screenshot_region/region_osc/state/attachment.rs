@@ -32,43 +32,49 @@ pub(crate) fn release_hidden() {
 /// Lets go of the overlay of the window labelled `label`, which has been
 /// destroyed.
 pub(crate) fn release_destroyed(label: &str) {
-  release(|window| window.label() == label);
+  let label = label.to_owned();
+  release(move |window| window.label() == label);
 }
 
-fn release(goes: impl Fn(&WebviewWindow) -> bool) {
-  let hidden: Vec<ContextSlot> = {
-    let Ok(mut map) = contexts().lock() else {
-      return;
-    };
-    let keys: Vec<isize> = map
-      .iter()
-      .filter(|(_, slot)| match slot.get() {
-        Some(Ok(context)) => goes(&context.runtime.window),
-        // Tried again when next wanted. One not set is being made now.
-        Some(Err(_)) => true,
-        None => false,
-      })
-      .map(|(key, _)| *key)
-      .collect();
-    keys.iter().filter_map(|key| map.remove(key)).collect()
+/// Runs on the thread that owns the overlays' windows, which destroys them.
+/// Asking a window whether it is visible from any other waits on that thread,
+/// which may itself be waiting for the overlays held here.
+fn release(goes: impl Fn(&WebviewWindow) -> bool + Send + 'static) {
+  let owner = contexts().lock().ok().and_then(|map| {
+    map
+      .values()
+      .find_map(|slot| slot.get().and_then(|made| made.as_ref().ok()))
+      .map(|context| context.runtime.window.app_handle().clone())
+  });
+  if let Some(owner) = owner {
+    let _ = owner.run_on_main_thread(move || drop(take(goes)));
+  }
+}
+
+fn take(goes: impl Fn(&WebviewWindow) -> bool) -> Vec<ContextSlot> {
+  let Ok(mut map) = contexts().lock() else {
+    return Vec::new();
   };
-  let Ok(mut by_surface) = by_surface().lock() else {
-    return;
-  };
-  for slot in &hidden {
-    if let Some(Ok(context)) = slot.get() {
-      by_surface.retain(|_, held| !Arc::ptr_eq(held, context));
+  let keys: Vec<isize> = map
+    .iter()
+    .filter(|(_, slot)| match slot.get() {
+      Some(Ok(context)) => goes(&context.runtime.window),
+      // Tried again when next wanted. One not set is being made now.
+      Some(Err(_)) => true,
+      None => false,
+    })
+    .map(|(key, _)| *key)
+    .collect();
+  let taken: Vec<ContextSlot> = keys.iter().filter_map(|key| map.remove(key)).collect();
+  drop(map);
+  if let Ok(mut by_surface) = by_surface().lock() {
+    for slot in &taken {
+      if let Some(Ok(context)) = slot.get() {
+        by_surface.retain(|_, held| !Arc::ptr_eq(held, context));
+      }
     }
   }
-  drop(by_surface);
-  // Dropped on the thread that owns the overlay's windows, which destroys them.
-  if let Some(owner) = hidden
-    .iter()
-    .find_map(|slot| slot.get().and_then(|made| made.as_ref().ok()))
-    .map(|context| context.runtime.window.clone())
-  {
-    let _ = owner.run_on_main_thread(move || drop(hidden));
-  }
+  taken
 }
 
 pub(super) fn attach(window: &WebviewWindow, width: f64, height: f64, purpose: Purpose) -> bool {
