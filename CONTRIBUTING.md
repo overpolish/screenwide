@@ -29,11 +29,11 @@ Install the Visual Studio C++ Build Tools with the C++ desktop workload. The spe
 - LLVM 20, for its bindings. With LLVM 23 the bindgen version whisper-rs uses leaves `whisper_full_params` opaque, and the build fails a layout check.
 - CMake 4.2 or later.
 - Ninja. The Build Tools' C++ CMake tools for Windows component, part of the C++ desktop workload by default, includes it; the build finds it there when `ninja` is not on PATH.
-- The Vulkan SDK, for its GPU shaders.
+- The Vulkan SDK 1.4.363.1, for its GPU shaders: the [x64](https://sdk.lunarg.com/sdk/download/1.4.363.1/windows/vulkansdk-windows-X64-1.4.363.1.exe) installer from LunarG, or another from its [download page](https://vulkan.lunarg.com/sdk/home), since winget does not have that version. The transcriber does not link with 1.4.370.0.
 
 ```powershell
 winget install --id LLVM.LLVM -e --version 20.1.8
-winget install Kitware.CMake KhronosGroup.VulkanSDK
+winget install Kitware.CMake
 setx LIBCLANG_PATH "C:\Program Files\LLVM\bin"
 ```
 

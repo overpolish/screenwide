@@ -108,13 +108,16 @@ jobs:
 
       # The transcriber's engine draws on the GPU through Vulkan on Windows,
       # and builds its shaders with the SDK's compiler.
+      # Not the latest: the transcriber does not link with 1.4.370.0's, which
+      # leaves out some of whisper.cpp's shaders. Keep sanity-check.yml on the
+      # same one.
       - name: Install Vulkan SDK
         if: runner.os == 'Windows'
         uses: jakoch/install-vulkan-sdk-action@v1
         with:
           cache: true
           install_runtime: false
-          vulkan_version: latest
+          vulkan_version: 1.4.363.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
