@@ -5713,7 +5713,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
 name = "screenwide"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "arboard",
  "block2",
@@ -5820,7 +5820,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-accent"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "block2",
  "objc2-app-kit",
@@ -5833,7 +5833,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-activity"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "screenwide-sidecar",
  "serde",
@@ -5842,7 +5842,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-annotations"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "bytemuck",
  "getrandom 0.3.4",
@@ -5858,7 +5858,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-auto-zoom"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "screenwide-records",
  "screenwide-scenes",
@@ -5867,7 +5867,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-background"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -5876,7 +5876,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-capture"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "bytemuck",
  "cidre",
@@ -5917,7 +5917,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-compositor"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "bytemuck",
  "cc",
@@ -5943,7 +5943,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-credits"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "serde",
  "ts-rs",
@@ -5951,7 +5951,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-cursor-effects"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "image",
  "objc2",
@@ -5968,7 +5968,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-dictation"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "screenwide-capture",
  "screenwide-speech",
@@ -5978,7 +5978,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-event-tap"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "core-foundation 0.10.1",
  "core-graphics 0.25.0",
@@ -5986,7 +5986,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-export"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "bytemuck",
  "cc",
@@ -6024,7 +6024,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-gpu"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "cidre",
  "objc2",
@@ -6039,14 +6039,14 @@ dependencies = [
 
 [[package]]
 name = "screenwide-h264"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "screenwide-i18n"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "fluent-bundle",
  "fluent-langneg",
@@ -6059,7 +6059,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-images"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "image",
  "screenwide-annotations",
@@ -6071,7 +6071,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-imaging"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "rayon",
  "serde",
@@ -6079,7 +6079,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-keep-awake"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "block2",
  "core-foundation 0.10.1",
@@ -6090,7 +6090,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-keyboard-effects"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "screenwide-placement",
  "screenwide-records",
@@ -6103,14 +6103,14 @@ dependencies = [
 
 [[package]]
 name = "screenwide-keyboard-hook"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "screenwide-lexicon"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "icu_normalizer",
  "regex",
@@ -6118,7 +6118,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-licensing"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -6130,7 +6130,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-moments"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "screenwide-capture",
  "screenwide-i18n",
@@ -6143,7 +6143,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-notes"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "regex",
  "screenwide-capture",
@@ -6152,7 +6152,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-openverse"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "getrandom 0.3.4",
  "screenwide-credits",
@@ -6164,7 +6164,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-osc"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "bytemuck",
  "cc",
@@ -6179,7 +6179,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-output"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "bytemuck",
  "cc",
@@ -6203,7 +6203,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-paste"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "cidre",
  "core-graphics 0.25.0",
@@ -6215,7 +6215,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-placement"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "serde",
  "ts-rs",
@@ -6223,7 +6223,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-platform-overlays"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "resvg",
  "screenwide-i18n",
@@ -6234,7 +6234,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-power"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "core-foundation 0.10.1",
  "windows 0.62.2",
@@ -6242,7 +6242,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-project"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "screenwide-timeline-edit",
  "serde",
@@ -6255,7 +6255,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-qr"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "image",
  "qrcode",
@@ -6265,7 +6265,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-records"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6273,7 +6273,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-scenes"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "screenwide-background",
  "screenwide-placement",
@@ -6284,7 +6284,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-settings-preview"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "dispatch2",
  "image",
@@ -6312,15 +6312,15 @@ dependencies = [
 
 [[package]]
 name = "screenwide-shader-layout"
-version = "26.12.0"
+version = "26.12.1"
 
 [[package]]
 name = "screenwide-sidecar"
-version = "26.12.0"
+version = "26.12.1"
 
 [[package]]
 name = "screenwide-sound-track"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "realfft",
  "screenwide-credits",
@@ -6332,7 +6332,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-speech"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "realfft",
  "screenwide-i18n",
@@ -6345,7 +6345,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-system-keys"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "core-foundation 0.10.1",
  "core-graphics 0.25.0",
@@ -6356,7 +6356,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-tables"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "image",
  "serde",
@@ -6365,7 +6365,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-text"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "cc",
  "regex",
@@ -6383,11 +6383,11 @@ dependencies = [
 
 [[package]]
 name = "screenwide-timeline"
-version = "26.12.0"
+version = "26.12.1"
 
 [[package]]
 name = "screenwide-timeline-edit"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "screenwide-annotations",
  "screenwide-background",
@@ -6410,7 +6410,7 @@ dependencies = [
 
 [[package]]
 name = "screenwide-wgsl"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "naga",
  "naga-types",
@@ -6419,14 +6419,14 @@ dependencies = [
 
 [[package]]
 name = "screenwide-window-hiding"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "windows 0.62.2",
 ]
 
 [[package]]
 name = "screenwide-workspace"
-version = "26.12.0"
+version = "26.12.1"
 dependencies = [
  "bytemuck",
  "cidre",
